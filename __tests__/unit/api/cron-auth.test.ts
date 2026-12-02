@@ -7,13 +7,10 @@ vi.mock("@/lib/booking-service", () => ({
   runNightAudit: vi.fn().mockResolvedValue({ noShows: 0, dueCheckouts: 0, arrivals: 0 }),
 }));
 
-// Channel-manager work moved out of lib/booking-service.ts, which had grown to
-// ~1900 lines across nine unrelated concerns. Mocked separately now — without
-// this the real module loads and reaches for DATABASE_URL.
+// The conflict detector lives in lib/channel-manager.ts. Mocked separately —
+// without this the real module loads and reaches for DATABASE_URL.
 vi.mock("@/lib/channel-manager", () => ({
   detectConflicts: vi.fn().mockResolvedValue([]),
-  pullOTABookings: vi.fn().mockResolvedValue(undefined),
-  syncWithChannelManager: vi.fn().mockResolvedValue(undefined),
 }));
 
 import { GET as nightAuditGET } from "@/app/api/cron/night-audit/route";
@@ -104,8 +101,13 @@ describe("vercel.json cron schedule", () => {
     }
   });
 
-  it("does not schedule the shelved eZee OTA pull", () => {
+  it("schedules the AioSell sync, and the old eZee pull is gone", () => {
     const paths = (vercelJson.crons ?? []).map((c) => c.path);
+    expect(paths).toContain("/api/cron/channel-sync");
     expect(paths).not.toContain("/api/cron/pull-ota");
+    // A scheduled path with no route behind it 404s every night, silently.
+    for (const p of paths) {
+      expect(existsSync(path.join(process.cwd(), "app", p, "route.ts")), `${p} has no route`).toBe(true);
+    }
   });
 });

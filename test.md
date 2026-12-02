@@ -159,7 +159,7 @@ Legend: ✅ pass · ❌ fail · ⊘ skipped (env/seed limitation)
 |---|---|---|
 | CR1 | `GET /api/cron/night-audit` (no auth) | 401 |
 | CR2 | `GET /api/cron/detect-conflicts` (no auth) | 401 |
-| CR3 | `GET /api/cron/pull-ota` (no auth) | 401 |
+| CR3 | `GET /api/cron/channel-sync` (no auth) | 401 |
 
 ---
 

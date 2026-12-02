@@ -1,86 +1,86 @@
-# Channel Manager — current state and plan
+# Channel Manager — AioSell
 
-**Status: shelved. Rio Casa does not use a channel manager.** Every booking
-arrives through the website, the front desk, or the phone.
+**Status: built, switched off until AioSell credentials are set.** The property
+chose [AioSell](https://apidocs.aiosell.com) on 2026-12-01. The half-built eZee
+Centrix scaffolding that used to live here (`syncWithChannelManager`,
+`pullOTABookings`, `/api/cron/pull-ota`) has been deleted.
 
-This file exists because `CLAUDE.md` points at it to explain why
-`/api/cron/pull-ota` is deliberately unscheduled, and because the code still
-carries a half-built eZee Centrix integration that reads as production wiring
-if you meet it without context.
+Day-to-day rules for working on the code are in the "AioSell channel manager"
+section of `CLAUDE.md`. This file is the go-live checklist and the record of
+what was decided.
 
 ---
 
-## What is actually in the repository
+## What it does
 
-Three pieces of eZee Centrix scaffolding, none of which run:
-
-| Piece | Where | Runs? |
+| Direction | What | Where |
 |---|---|---|
-| `syncWithChannelManager(bookingId)` | `lib/booking-service.ts` | Called after payment verification — **returns immediately** unless `EZEE_API_URL` is set |
-| `pullOTABookings()` | `lib/booking-service.ts` | Only from the route below — **returns immediately** unless `EZEE_API_URL` is set |
-| `GET /api/cron/pull-ota` | `app/api/cron/pull-ota/route.ts` | Reachable, but **absent from `vercel.json`**, so nothing invokes it |
-| `ChannelSyncLog` | `prisma/schema.prisma` | Table exists; only written by `syncWithChannelManager` |
+| out | Free rooms per room type per night, for the next 365 days | `pushInventory` → `POST {base}/update/{partner}` |
+| in | OTA booking made / changed / cancelled | AioSell → `POST /api/channel/aiosell` → `handleReservation` |
+| in, daily | Re-read reservations, apply any webhook we missed | `/api/cron/channel-sync` → `catchUpReservations` |
+| out, daily | Re-publish the whole horizon | `/api/cron/channel-sync` → `syncAllInventory` |
 
-Both functions guard on `process.env.EZEE_API_URL` and return early when it is
-unset, which is why nothing has ever fired in production.
+**Rates are not pushed.** OTA prices are managed in AioSell's own dashboard,
+by the owner's choice. A rate push (`/update-rates/{partner}`) can be added
+later; nothing here assumes it never will.
 
-## Why `/api/cron/pull-ota` must stay unscheduled
+## Decisions, and why
 
-`.env` ships a **placeholder** `EZEE_API_URL="https://api.ezeecentrix.com"` and
-`EZEE_API_KEY="your_ezee_api_key"`. If those were copied into a real
-environment, the guard would pass and the route would start making
-authenticated HTTP requests at a third party on a schedule, with credentials
-that are not ours.
+1. **Absolute counts, never deltas.** Every push sends "N rooms of this type are
+   free on this night", computed from bookings by `freeRoomsByTypePerNight`.
+   A push that fails is repaired by the next one, not compounded.
+2. **One definition of "free".** The counts come from the same `loadOccupancy`
+   the website uses. An unpaid website hold counts as taken; an OTA cannot be
+   offered a room the wizard would refuse.
+3. **OTA bookings go through `createGroupBooking`.** Same room lock, same
+   exclusion constraint, same booking numbers. Priced with `channelPricing`
+   — the amount the OTA charged — not our tariff.
+4. **A reservation is recorded exactly once.** `booking_groups (source,
+   source_booking_id)` is unique (`9_1_channel_booking_ref`), so a retried
+   webhook or the daily re-read cannot book a second room.
+5. **No room is never a silent failure.** It is answered 200 (so AioSell stops
+   retrying) and recorded as `needs_attention`, which shows in the dashboard's
+   "Needs attention" banner until someone places the guest and marks it handled.
+6. **A change books the new stay before releasing the old.** If the new dates
+   cannot be had the guest keeps what they had, and staff are told.
+7. **Card data is never stored.** AioSell can send an encrypted guest card;
+   it is parsed past and dropped. `loggableReservation` picks fields
+   explicitly so a new sensitive field cannot start landing in the database.
 
-Worse, `pullOTABookings()` does not merely read. It calls `createBooking()` for
-anything the remote returns, so a scheduled run against an unexpected response
-would **write real bookings that hold real rooms**.
+## Going live — checklist
 
-Leave it out of `vercel.json`. If you want to exercise it, call it by hand with
-the `CRON_SECRET` bearer token.
+1. **Onboard with AioSell** as a customer, and for this connection as a **PMS
+   partner**. They issue: a partner id (`{pms}`), the hotel code, and an API
+   username/password.
+2. **Agree a webhook username/password** with AioSell, and give them the
+   webhook address: `https://<domain>/api/channel/aiosell` (shown on
+   Setup → Channel Manager).
+3. **Map room types.** AioSell's property-details endpoint
+   (`GET {base}/property_details/{hotelCode}?partnerId={pms}`) lists their
+   `room_id`s. Set `AIOSELL_ROOM_CODES=standard=…,deluxe=…,luxury=…,family=…`.
+4. **Set the eight `AIOSELL_*` variables** (see `.env.example`) in the Vercel
+   project, Production environment.
+5. **Apply the migrations** (`9_1_channel_booking_ref`, `9_2_booking_pay_at_hotel`): `npx prisma migrate deploy` (with
+   `PRISMA_SCHEMA_DISABLE_ADVISORY_LOCK=1` and the direct endpoint — see
+   Migrations in `CLAUDE.md`).
+6. **Delete `EZEE_API_URL` / `EZEE_API_KEY`** from the Vercel project. Nothing
+   reads them any more.
+7. **Deploy, then press "Send all free rooms now"** on Setup → Channel
+   Manager. It should report Connected and log a successful push.
+8. **Test with a real OTA booking** on a date nobody wants, then cancel it on
+   the OTA. Both should appear under Recent activity, and the booking should
+   appear and disappear on the calendar.
 
-## If the property ever does adopt one
+## Desk actions on OTA bookings
 
-Nothing here is a recommendation of eZee specifically — it was the vendor the
-original scaffolding targeted, and it was not chosen. Treat the existing code
-as a sketch, not a foundation. Before switching any of it on:
+- **Record Payment** — on a pay-at-hotel booking (`pah: true`), once the guest
+  has paid at the desk. Until then it is not counted as revenue (B-83, fixed).
+- **Report No-Show to <OTA>** — on a booking already marked no-show, for
+  Booking.com, MakeMyTrip and Goibibo (AioSell's `/marknoshow` supports only
+  those). Managers only, behind a confirmation: the OTA may charge the guest a
+  fee. Sent once; never automatic.
 
-1. **Availability is not a push.** `syncWithChannelManager` pushes a single
-   room-type block after each booking. That is the naive design that oversells:
-   a push that fails leaves the channel selling a room we have taken.
-   Reconciliation has to be a periodic full-inventory sync, not per-booking
-   deltas, with the local calendar as the source of truth.
+## Not built yet
 
-2. **Inbound bookings must not bypass the guards.** `pullOTABookings()` calls
-   `createBooking()`, which is right — that is the path holding
-   `guardRoomAvailability`, the exclusion constraint, and the booking-number
-   allocator. Any new import path must go through it too, not write `bookings`
-   rows directly. See "Keep the critical section short" in `CLAUDE.md`.
-
-3. **OTA bookings are `pending` on purpose.** The guest already paid the
-   channel. `expireStalePaymentHolds()` is scoped to `source: "website"` for
-   exactly this reason — widening it would cancel real stays. Anything that
-   changes hold expiry has to keep that scoping.
-
-4. **`getAvailableRooms` matching is by room type**, and `pullOTABookings`
-   picks the first free room of the requested type. That is fine for a small
-   property and wrong for one with meaningful room-type inventory; revisit it
-   before relying on it.
-
-5. **Decide what happens when no room is free.** Today it logs
-   `[ota-pull] No room available … handle manually` and continues. An
-   overbooking that only exists in a log line will be missed.
-
-## Removing it instead
-
-If the decision is that no channel manager is coming, delete together:
-
-- `syncWithChannelManager` and `pullOTABookings` (`lib/booking-service.ts`)
-- its call site in `app/api/payment/verify/route.ts`
-- `app/api/cron/pull-ota/route.ts`
-- `EZEE_API_URL` / `EZEE_API_KEY` from `.env`
-- the `ChannelSyncLog` model and its `Booking.channelSyncLogs` relation, in a
-  migration
-
-Keep the `source` column on `Booking` regardless — the reports break down
-revenue by it, and walk-in/phone/website remain meaningful without any OTA.
+- **Rate push**, by decision (above).
+- **OTA guest messages** (AioSell's message webhook).

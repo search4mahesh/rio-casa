@@ -3,18 +3,8 @@ import { prisma } from "@/lib/prisma";
 import { requireRole } from "@/lib/api-auth";
 import { ok, fail } from "@/lib/api-response";
 import { dateOnly, addMonths, propertyDayString, toDayString, isMonthString } from "@/lib/dates";
-import { CHANNEL_PAID_SOURCES } from "@/lib/labels";
+import { CHANNEL_PAID_SOURCES, BOOKING_SOURCE_LABEL as SOURCE_LABEL } from "@/lib/labels";
 
-const SOURCE_LABEL: Record<string, string> = {
-  website: "Website",
-  walkin: "Walk-in",
-  phone: "Phone",
-  booking_com: "Booking.com",
-  mmt: "MakeMyTrip",
-  goibibo: "Goibibo",
-  airbnb: "Airbnb",
-  other: "Other",
-};
 
 const CATEGORY_LABEL: Record<string, string> = {
   housekeeping: "Housekeeping",
@@ -56,13 +46,17 @@ export async function GET(req: NextRequest) {
   // the UI. What was wrong was dropping OTA stays: they sit at `pending`
   // forever because the guest paid the channel, so filtering on
   // `paid`/`cash` alone silently excluded them (B-35).
+  //
+  // Except a pay-at-hotel OTA booking (`payAtHotel`, from AioSell's `pah`):
+  // nobody has paid that one yet, so it counts once the desk records the
+  // payment and it moves to `cash` — not on the day it was booked (B-83).
   const paidBookings = await prisma.booking.findMany({
     where: {
       checkIn: { gte: from, lt: to },
       status: { notIn: ["cancelled", "no_show"] },
       OR: [
         { paymentStatus: { in: ["paid", "cash"] } },
-        { source: { in: [...CHANNEL_PAID_SOURCES] }, paymentStatus: "pending" },
+        { source: { in: [...CHANNEL_PAID_SOURCES] }, paymentStatus: "pending", payAtHotel: false },
       ],
     },
     select: {

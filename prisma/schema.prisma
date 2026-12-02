@@ -149,6 +149,13 @@ model Booking {
   source          String  @default("website")
   sourceBookingId String? @map("source_booking_id")
 
+  /// The guest pays the property on arrival rather than the channel — AioSell's
+  /// `pah` flag. An OTA booking otherwise sits at `pending` because the money
+  /// already reached the channel, and reconciliation counts it as received;
+  /// this one has not been paid by anyone yet (B-83). Cleared in effect when the
+  /// desk records the payment, which moves `paymentStatus` to `cash`.
+  payAtHotel Boolean @default(false) @map("pay_at_hotel")
+
   promoCode       String? @map("promo_code")
   specialRequests String? @map("special_requests") @db.Text
 
@@ -209,12 +216,19 @@ model BookingGroup {
   promoCode String? @map("promo_code")
   source    String  @default("website")
 
+  /// The channel's own reference for this reservation (an OTA booking id, as
+  /// AioSell delivers it). Unique per source, so the same OTA booking arriving
+  /// twice — a webhook retry, or the daily catch-up re-reading it — cannot
+  /// become two stays. NULL for website, walk-in and phone bookings.
+  sourceBookingId String? @map("source_booking_id")
+
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
 
   bookings Booking[]
   guest    Guest?    @relation(fields: [guestId], references: [id])
 
+  @@unique([source, sourceBookingId])
   @@map("booking_groups")
 }
 

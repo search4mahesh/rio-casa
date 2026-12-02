@@ -94,8 +94,15 @@ describe("GET /api/admin/reconciliation", () => {
     // "any status" match that would recount every abandoned hold as revenue.
     expect(where.OR).toEqual([
       { paymentStatus: { in: ["paid", "cash"] } },
-      { source: { in: ["booking_com", "mmt", "goibibo", "airbnb"] }, paymentStatus: "pending" },
+      { source: { in: ["booking_com", "mmt", "goibibo", "airbnb", "agoda", "expedia", "other_ota"] }, paymentStatus: "pending", payAtHotel: false },
     ]);
+  });
+
+  it("does not count a pay-at-hotel OTA booking until the desk has collected (B-83)", async () => {
+    await GET(makeReq({ month: "2026-08" }));
+    const channelClause = mockBookingFindMany.mock.calls[0][0].where.OR[1];
+    // The guest pays on arrival, so `pending` here means nobody has paid yet.
+    expect(channelClause.payAtHotel).toBe(false);
   });
 
   it("excludes cancelled and no_show bookings regardless of source", async () => {

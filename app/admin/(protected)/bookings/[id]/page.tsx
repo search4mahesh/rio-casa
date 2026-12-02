@@ -5,6 +5,8 @@ import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { useToast, Toast } from "@/components/ui/Toast";
 import { apiJson } from "@/lib/api-client";
+import { Field } from "@/components/ui/Field";
+import { BOOKING_SOURCE_LABEL } from "@/lib/labels";
 
 type BookingDetail = {
   id: string;
@@ -25,6 +27,10 @@ type BookingDetail = {
   status: string;
   paymentStatus: string;
   source: string;
+  /** AioSell `pah`: the guest pays the property on arrival (B-83). */
+  payAtHotel: boolean;
+  /** Whether a no-show can be reported to the OTA, and when it was. */
+  otaNoShow?: { reportable: boolean; reportedAt: string | null };
   specialRequests?: string;
   razorpayOrderId?: string;
   razorpayPaymentId?: string;
@@ -80,6 +86,9 @@ export default function BookingDetailPage() {
   const { toast, showToast } = useToast();
   const [cancelReason, setCancelReason] = useState("");
   const [showCancel, setShowCancel] = useState(false);
+  const [showCollect, setShowCollect] = useState(false);
+  const [collectMethod, setCollectMethod] = useState<"cash" | "upi" | "card">("cash");
+  const [showNoShow, setShowNoShow] = useState(false);
 
   async function load() {
     const data = await apiJson(`/api/admin/bookings/${id}`);
@@ -110,9 +119,34 @@ export default function BookingDetailPage() {
     setActionLoading("");
   }
 
+  async function doCollect() {
+    setActionLoading("collect");
+    const data = await apiJson(`/api/admin/bookings/${id}/collect-payment`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ method: collectMethod }),
+    });
+    if (data.success) { showToast(data.message ?? "Payment recorded"); setShowCollect(false); load(); }
+    else showToast(data.error);
+    setActionLoading("");
+  }
+
+  async function doReportNoShow() {
+    setActionLoading("noshow");
+    const data = await apiJson(`/api/admin/bookings/${id}/ota-no-show`, { method: "POST" });
+    if (data.success) { showToast(data.message ?? "No-show reported"); setShowNoShow(false); load(); }
+    else showToast(data.error);
+    setActionLoading("");
+  }
+
   if (loading) return <div className="p-6 text-center text-gray-400">Loading…</div>;
   if (!booking) return <div className="p-6 text-center text-gray-400">Booking not found</div>;
 
+  const channelLabel = BOOKING_SOURCE_LABEL[booking.source] ?? booking.source;
+  const collectDue = booking.payAtHotel && booking.paymentStatus === "pending"
+    && !["cancelled", "no_show"].includes(booking.status);
+  const canReportNoShow = booking.status === "no_show"
+    && booking.otaNoShow?.reportable && !booking.otaNoShow.reportedAt;
   const subtotal = booking.totalAmount - (booking.cgstAmount ?? 0) - (booking.sgstAmount ?? 0) + booking.discountAmount;
 
   return (
@@ -130,13 +164,41 @@ export default function BookingDetailPage() {
               <h1 className="text-xl font-semibold text-gray-900 font-mono">{booking.bookingNumber}</h1>
               <StatusBadge status={booking.status} />
               <StatusBadge status={booking.paymentStatus} />
+              {collectDue && (
+                <span className="px-2.5 py-1 rounded-full text-xs font-medium bg-amber-100 text-amber-800">
+                  Pay at hotel — {fmtCurrency(booking.totalAmount)} to collect
+                </span>
+              )}
             </div>
             <p className="text-sm text-gray-500 mt-0.5">Created {fmtTime(booking.createdAt)}</p>
+            {booking.otaNoShow?.reportedAt && (
+              <p className="text-xs text-orange-700 mt-0.5">
+                No-show reported to {channelLabel} on {fmtTime(booking.otaNoShow.reportedAt)}
+              </p>
+            )}
           </div>
         </div>
 
         {/* Action buttons */}
-        <div className="flex gap-2">
+        <div className="flex flex-wrap justify-end gap-2">
+          {collectDue && (
+            <button
+              onClick={() => setShowCollect(true)}
+              disabled={!!actionLoading}
+              className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium rounded-lg transition-colors disabled:opacity-50"
+            >
+              Record Payment
+            </button>
+          )}
+          {canReportNoShow && (
+            <button
+              onClick={() => setShowNoShow(true)}
+              disabled={!!actionLoading}
+              className="px-4 py-2 border border-orange-300 text-orange-700 hover:bg-orange-50 text-sm font-medium rounded-lg transition-colors disabled:opacity-50"
+            >
+              Report No-Show to {channelLabel}
+            </button>
+          )}
           {booking.status === "confirmed" && (
             <button
               onClick={() => doAction("checkin", "Check in")}
@@ -213,7 +275,7 @@ export default function BookingDetailPage() {
               </div>
               <div>
                 <div className="text-gray-500 text-xs mb-0.5">Source</div>
-                <div className="text-gray-700 capitalize">{booking.source.replace(/_/g, " ")}</div>
+                <div className="text-gray-700">{channelLabel}</div>
               </div>
               {booking.extraBed && (
                 <div><div className="text-gray-500 text-xs mb-0.5">Extra Bed</div><div className="text-gray-700">Yes</div></div>
@@ -337,6 +399,77 @@ export default function BookingDetailPage() {
 
       {/* Toast */}
       <Toast message={toast} />
+
+      {/* Record pay-at-hotel payment */}
+      {showCollect && (
+        <>
+          <div className="fixed inset-0 bg-black/30 z-40" onClick={() => setShowCollect(false)} />
+          <div role="dialog" aria-modal="true" aria-labelledby={`${fieldId}-collect-title`} className="fixed inset-0 z-50 flex items-center justify-center p-4">
+            <div className="bg-white rounded-2xl shadow-xl w-full max-w-sm p-6">
+              <h2 id={`${fieldId}-collect-title`} className="font-semibold text-gray-900 mb-1">Record Payment</h2>
+              <p className="text-sm text-gray-500 mb-4">
+                {channelLabel} pay-at-hotel booking. Record that the guest paid {fmtCurrency(booking.totalAmount)} here at the property.
+              </p>
+              <Field label="Paid by" className="mb-4">
+                {(fid) => (
+                  <select
+                    id={fid}
+                    value={collectMethod}
+                    onChange={(e) => setCollectMethod(e.target.value as "cash" | "upi" | "card")}
+                    className="w-full text-sm border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-emerald-400"
+                  >
+                    <option value="cash">Cash</option>
+                    <option value="upi">UPI</option>
+                    <option value="card">Card</option>
+                  </select>
+                )}
+              </Field>
+              <div className="flex gap-3">
+                <button onClick={() => setShowCollect(false)} className="flex-1 py-2.5 border border-gray-300 rounded-lg text-sm hover:bg-gray-50">
+                  Back
+                </button>
+                <button
+                  onClick={doCollect}
+                  disabled={actionLoading === "collect"}
+                  className="flex-1 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium rounded-lg disabled:opacity-50"
+                >
+                  {actionLoading === "collect" ? "Recording…" : "Record Payment"}
+                </button>
+              </div>
+            </div>
+          </div>
+        </>
+      )}
+
+      {/* Report no-show to the OTA */}
+      {showNoShow && (
+        <>
+          <div className="fixed inset-0 bg-black/30 z-40" onClick={() => setShowNoShow(false)} />
+          <div role="dialog" aria-modal="true" aria-labelledby={`${fieldId}-noshow-title`} className="fixed inset-0 z-50 flex items-center justify-center p-4">
+            <div className="bg-white rounded-2xl shadow-xl w-full max-w-sm p-6">
+              <h2 id={`${fieldId}-noshow-title`} className="font-semibold text-gray-900 mb-1">Report no-show to {channelLabel}?</h2>
+              <p className="text-sm text-gray-600 mb-2">
+                {channelLabel} may charge {booking.guestName} a no-show fee under the booking&apos;s terms.
+              </p>
+              <p className="text-sm text-gray-600 mb-4">
+                This cannot be undone from here. Only report it if you are sure the guest is not coming.
+              </p>
+              <div className="flex gap-3">
+                <button onClick={() => setShowNoShow(false)} className="flex-1 py-2.5 border border-gray-300 rounded-lg text-sm hover:bg-gray-50">
+                  Not now
+                </button>
+                <button
+                  onClick={doReportNoShow}
+                  disabled={actionLoading === "noshow"}
+                  className="flex-1 py-2.5 bg-orange-600 hover:bg-orange-700 text-white text-sm font-medium rounded-lg disabled:opacity-50"
+                >
+                  {actionLoading === "noshow" ? "Reporting…" : "Report No-Show"}
+                </button>
+              </div>
+            </div>
+          </div>
+        </>
+      )}
 
       {/* Cancel modal */}
       {showCancel && (

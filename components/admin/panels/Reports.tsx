@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, useCallback, useId } from "react";
-import { ROOM_TYPE_LABEL } from "@/lib/labels";
+import { ROOM_TYPE_LABEL, BOOKING_SOURCE_LABEL as SOURCE_LABEL } from "@/lib/labels";
 import { today, dateOnly, toDayString, addDays, addMonths, startOfMonth } from "@/lib/dates";
 import { apiJson } from "@/lib/api-client";
 import { ErrorState } from "@/components/ui/ErrorState";
@@ -22,15 +22,12 @@ type Report = {
   roomTypeBreakdown: { roomType: string; bookings: number; revenue: number; pct: number }[];
 };
 
-const SOURCE_LABEL: Record<string, string> = {
-  website: "Website", walkin: "Walk-in", phone: "Phone",
-  booking_com: "Booking.com", mmt: "MakeMyTrip", agoda: "Agoda", airbnb: "Airbnb",
-};
 
 const SOURCE_COLOR: Record<string, string> = {
   website: "bg-primary", walkin: "bg-amber-500", phone: "bg-blue-500",
   booking_com: "bg-blue-700", mmt: "bg-orange-500", agoda: "bg-red-500",
-  airbnb: "bg-pink-500", other: "bg-gray-400",
+  airbnb: "bg-pink-500", goibibo: "bg-sky-600", expedia: "bg-yellow-600",
+  other_ota: "bg-gray-500", other: "bg-gray-400",
 };
 
 const ROOM_TYPE_COLOR: Record<string, string> = {

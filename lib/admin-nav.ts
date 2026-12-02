@@ -105,6 +105,8 @@ export const NAV: NavItem[] = [
       { slug: "reviews",  label: "Reviews",        minRole: "manager" },
       { slug: "messages", label: "Messages",       minRole: "manager" },
       { slug: "shifts",   label: "Staff Schedule", minRole: "manager" },
+      // AioSell — free rooms out to the OTAs, their bookings in. See lib/aiosell.ts.
+      { slug: "channel",  label: "Channel Manager", minRole: "manager" },
       { slug: "hotel",    label: "Hotel & Staff",  minRole: "owner" },
       // Owner, not manager — and that is the whole point. Every other admin
       // surface tops out at `manager`, but a manager is inside the group this

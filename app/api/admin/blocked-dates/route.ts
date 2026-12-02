@@ -5,6 +5,7 @@ import { requireRole } from "@/lib/api-auth";
 import { ok, failValidation, fail } from "@/lib/api-response";
 import { clientIp } from "@/lib/rate-limit";
 import { dateOnly, today as todayDate, addDays, isDayString } from "@/lib/dates";
+import { announceInventoryChange } from "@/lib/booking-service";
 
 const CreateSchema = z.object({
   roomId: z.string().nullable().optional(),
@@ -104,6 +105,9 @@ export async function POST(req: NextRequest) {
       ipAddress: clientIp(req),
     },
   });
+
+  // A closed night must stop being sold on the OTAs as well as here.
+  if (count > 0) await announceInventoryChange(start, addDays(end, 1));
 
   return ok(count);
 }

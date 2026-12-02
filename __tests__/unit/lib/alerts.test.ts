@@ -11,7 +11,12 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 const { mockFindMany } = vi.hoisted(() => ({ mockFindMany: vi.fn() }));
 
 vi.mock("@/lib/prisma", () => ({
-  prisma: { booking: { findMany: mockFindMany } },
+  prisma: {
+    booking: { findMany: mockFindMany },
+    // OTA bookings without a room (lib/aiosell.ts). Its own mock so the
+    // booking-query assertions below keep counting only booking reads.
+    channelSyncLog: { findMany: vi.fn().mockResolvedValue([]) },
+  },
 }));
 
 import { getOperationalAlerts } from "@/lib/alerts";

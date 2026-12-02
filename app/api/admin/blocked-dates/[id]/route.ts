@@ -3,7 +3,8 @@ import { prisma } from "@/lib/prisma";
 import { requireRole } from "@/lib/api-auth";
 import { okEmpty, fail } from "@/lib/api-response";
 import { clientIp } from "@/lib/rate-limit";
-import { toDayString } from "@/lib/dates";
+import { toDayString, addDays } from "@/lib/dates";
+import { announceInventoryChange } from "@/lib/booking-service";
 
 // DELETE /api/admin/blocked-dates/[id] — remove a single blocked date record
 //
@@ -42,6 +43,8 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
       ipAddress: clientIp(req),
     },
   });
+
+  await announceInventoryChange(existing.blockDate, addDays(existing.blockDate, 1));
 
   return okEmpty();
 }

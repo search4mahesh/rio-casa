@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useToast, Toast } from "@/components/ui/Toast";
 import { WalkInModal } from "@/components/admin/WalkInModal";
 import { apiJson } from "@/lib/api-client";
+import { BOOKING_SOURCE_LABEL as SOURCE_LABEL } from "@/lib/labels";
 
 type Booking = {
   id: string;
@@ -40,14 +41,6 @@ const PAY_COLOR: Record<string, string> = {
   refunded: "bg-purple-100 text-purple-700",
 };
 
-const SOURCE_LABEL: Record<string, string> = {
-  website: "Website",
-  walkin: "Walk-in",
-  phone: "Phone",
-  booking_com: "Booking.com",
-  mmt: "MMT",
-  goibibo: "Goibibo",
-};
 
 function fmtDate(d: string) {
   return new Date(d).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "2-digit" });

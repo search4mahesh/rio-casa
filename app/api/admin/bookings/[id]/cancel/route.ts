@@ -3,7 +3,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { requireRole } from "@/lib/api-auth";
 import { okMessage, fail } from "@/lib/api-response";
-import { recalcGuestTotals } from "@/lib/booking-service";
+import { recalcGuestTotals, announceInventoryChange } from "@/lib/booking-service";
 
 const CancelSchema = z.object({
   reason: z.string().optional(),
@@ -71,6 +71,9 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
     // A cancelled booking is no longer a stay, so the guest's lifetime totals
     // have to come back down.
     await recalcGuestTotals(prisma, booking.guestId);
+
+    // The room is sellable again — on the channels too.
+    await announceInventoryChange(booking.checkIn, booking.checkOut);
 
     return okMessage(`Booking ${booking.bookingNumber} cancelled`);
   } catch (err) {

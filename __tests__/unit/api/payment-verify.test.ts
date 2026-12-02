@@ -66,7 +66,8 @@ vi.mock("@/lib/razorpay", () => ({
 }));
 
 vi.mock("@/lib/booking-service", () => ({
-  syncWithChannelManager: vi.fn().mockResolvedValue(undefined),
+  // Settlement tells the channel manager the rooms are taken (lib/aiosell.ts).
+  announceInventoryChange: vi.fn().mockResolvedValue(undefined),
   guardRoomsAvailability: mockGuard,
   recalcGuestTotals: mockRecalcTotals,
   BOOKING_TX_OPTIONS: {},

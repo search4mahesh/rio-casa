@@ -1,0 +1,21 @@
+-- ============================================================
+-- PAY-AT-HOTEL OTA BOOKINGS (B-83)
+--
+-- Reconciliation counts a `pending` booking from an OTA source as money
+-- received, because normally the guest paid the channel. AioSell marks some
+-- reservations `pah: true` — the guest pays the property on arrival — and
+-- those were counted the day they were booked, before anyone had paid.
+--
+-- `pay_at_hotel` records the flag. lib/aiosell.ts sets it from `pah`;
+-- reconciliation leaves such a row out until the desk records the payment
+-- (POST /api/admin/bookings/[id]/collect-payment), which moves it to `cash`.
+--
+-- Defaults to false, which is correct for every existing row: none of them
+-- came through AioSell, so none was flagged pay-at-hotel by a channel.
+--
+-- Named 9_2_ so it sorts after 7_booking_groups and 9_1_channel_booking_ref
+-- on a fresh database — Prisma applies migrations in string order (see
+-- Migrations in CLAUDE.md).
+-- ============================================================
+
+ALTER TABLE "bookings" ADD COLUMN "pay_at_hotel" BOOLEAN NOT NULL DEFAULT false;

@@ -71,7 +71,29 @@ export const RATE_PLAN_ROOM_TYPES = ["all", ...SELLABLE_ROOM_TYPES] as const;
  * `pending` on a `walkin`, `phone` or `website` booking means the opposite —
  * nobody has paid yet — so those are still excluded.
  */
-export const CHANNEL_PAID_SOURCES = ["booking_com", "mmt", "goibibo", "airbnb"] as const;
+export const CHANNEL_PAID_SOURCES = [
+  "booking_com", "mmt", "goibibo", "airbnb", "agoda", "expedia", "other_ota",
+] as const;
+
+/**
+ * Display names for `bookings.source`. One list, read by the bookings table,
+ * reconciliation and the reports chart — each used to carry its own copy, and
+ * they had already disagreed (one said "MMT", the others "MakeMyTrip"; only one
+ * knew about Agoda).
+ */
+export const BOOKING_SOURCE_LABEL: Record<string, string> = {
+  website: "Website",
+  walkin: "Walk-in",
+  phone: "Phone",
+  booking_com: "Booking.com",
+  mmt: "MakeMyTrip",
+  goibibo: "Goibibo",
+  agoda: "Agoda",
+  airbnb: "Airbnb",
+  expedia: "Expedia",
+  other_ota: "Other OTA",
+  other: "Other",
+};
 
 // ─────────────────────────────────────────────────────────────
 // Audit log
@@ -128,10 +150,15 @@ export const AUDIT_ACTION: Record<string, { label: string; category: AuditCatego
   booking_hold_expired:  { label: "Unpaid hold expired",         category: "booking" },
   booking_voided_payment_init_failed:    { label: "Booking voided — payment could not start", category: "booking" },
   booking_reinstated_after_late_payment: { label: "Reinstated after a late payment",          category: "booking" },
+  ota_booking_modified:  { label: "OTA booking changed (via AioSell)",   category: "booking" },
+  ota_booking_cancelled: { label: "OTA booking cancelled (via AioSell)", category: "booking", notable: true },
+  ota_no_show_reported:  { label: "Reported a no-show to the OTA",       category: "booking", notable: true },
+  channel_attention_handled: { label: "Resolved a channel-manager alert", category: "booking" },
 
   // Money.
   payment_received:      { label: "Payment received",            category: "money" },
   payment_received_for_cancelled_booking: { label: "Paid for a cancelled booking — refund due", category: "money", notable: true },
+  pay_at_hotel_collected: { label: "Collected a pay-at-hotel OTA payment", category: "money", notable: true },
   email_invoice:         { label: "Emailed an invoice",          category: "money" },
 
   update_guest:          { label: "Edited a guest record",       category: "guest" },

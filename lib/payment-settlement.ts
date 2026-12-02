@@ -20,11 +20,11 @@
 import { prisma } from "@/lib/prisma";
 import {
   BOOKING_TX_OPTIONS,
+  announceInventoryChange,
   guardRoomsAvailability,
   recalcGuestTotals,
   withSerializableRetry,
 } from "@/lib/booking-service";
-import { syncWithChannelManager } from "@/lib/channel-manager";
 import { today } from "@/lib/dates";
 import { Resend } from "resend";
 import { escapeHtml, escapeHtmlWithBreaks } from "@/lib/html-email";
@@ -503,8 +503,15 @@ export async function settlePayment(input: {
     throw err;
   }
 
-  // Channel manager sync (fire-and-forget), one per room.
-  for (const b of unit) syncWithChannelManager(b.id).catch(console.error);
+  // The rooms were already announced as taken when the booking was created;
+  // this matters for a reinstated hold, whose release went out to the
+  // channels and has to be taken back. Absolute counts, so a second push for
+  // the ordinary case is harmless.
+  if (unit.length > 0) {
+    const from = unit.reduce((m, b) => (b.checkIn < m ? b.checkIn : m), unit[0].checkIn);
+    const to = unit.reduce((m, b) => (b.checkOut > m ? b.checkOut : m), unit[0].checkOut);
+    await announceInventoryChange(from, to);
+  }
 
   await sendConfirmationEmail(bookingId, existing.groupId, unit, source);
 

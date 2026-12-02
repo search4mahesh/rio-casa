@@ -6,6 +6,7 @@ import {
   recalcGuestTotals,
   releasePromoClaimByCode,
   resolveSelection,
+  announceInventoryChange,
 } from "@/lib/booking-service";
 import { prisma } from "@/lib/prisma";
 import { ok, fail, failValidation } from "@/lib/api-response";
@@ -155,6 +156,9 @@ export async function POST(req: NextRequest) {
 
     // The voided bookings must stop counting toward the guest's lifetime totals.
     if (guestId) await recalcGuestTotals(prisma, guestId);
+
+    // The voided rooms went out to the channels as taken; take that back.
+    await announceInventoryChange(group.checkIn, group.checkOut);
 
     // The promo claim committed along with the booking that is now being
     // voided — hand it back, or a capped code loses a redemption to every

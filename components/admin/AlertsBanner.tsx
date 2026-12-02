@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { AlertTriangle, Clock } from "lucide-react";
+import { AlertTriangle, Clock, BedDouble } from "lucide-react";
 import type { OperationalAlerts } from "@/lib/alerts";
 import { toDayString } from "@/lib/dates";
 
@@ -14,8 +14,8 @@ import { toDayString } from "@/lib/dates";
  * stops being read; the empty case is the normal one and deserves no space.
  */
 export default function AlertsBanner({ alerts }: { alerts: OperationalAlerts }) {
-  const { refundsDue, overdueCheckouts } = alerts;
-  if (refundsDue.length === 0 && overdueCheckouts.length === 0) return null;
+  const { refundsDue, overdueCheckouts, channelBookings } = alerts;
+  if (refundsDue.length === 0 && overdueCheckouts.length === 0 && channelBookings.length === 0) return null;
 
   const refundTotal = refundsDue.reduce((sum, r) => sum + r.amount, 0);
 
@@ -76,6 +76,32 @@ export default function AlertsBanner({ alerts }: { alerts: OperationalAlerts }) 
                 </Link>
                 <span className="text-earth-text/70">
                   {" — "}{b.guestName} · {b.roomName} · due {toDayString(b.checkOut)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {channelBookings.length > 0 && (
+        <div className={overdueCheckouts.length > 0 || refundsDue.length > 0 ? "mt-4" : ""}>
+          <p className="mb-2 flex items-center gap-2 text-sm font-medium text-earth-text">
+            <BedDouble size={15} className="text-accent" aria-hidden="true" />
+            {channelBookings.length === 1 ? "1 OTA booking" : `${channelBookings.length} OTA bookings`} without a room
+          </p>
+          <p className="mb-2 text-xs text-earth-text/60">
+            The guest was told they are booked. Place them by hand, then mark it handled.
+          </p>
+          <ul className="space-y-1">
+            {channelBookings.map((c) => (
+              <li key={c.id} className="text-sm">
+                <Link href="/admin/setup?tab=channel" className="text-primary hover:underline">
+                  {c.channel} {c.otaBookingId}
+                </Link>
+                <span className="text-earth-text/70">
+                  {c.guestName ? ` — ${c.guestName}` : ""}
+                  {c.checkin ? ` · arrives ${c.checkin}` : ""}
+                  {" · "}{c.reason}
                 </span>
               </li>
             ))}

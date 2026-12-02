@@ -10,10 +10,10 @@ import { today } from "@/lib/dates";
  * think to open. On a property this size nobody is watching a log stream, so a
  * guest's money can sit unrefunded for as long as it takes someone to wonder.
  *
- * This is deliberately not a general error feed. Two things qualify: money the
- * property is holding that is not its own, and a stay the system still believes
- * is in progress. Both need a human decision, and neither shows up anywhere
- * else in the panel. An alert nobody can act on trains people to ignore the
+ * This is deliberately not a general error feed. Three things qualify: money
+ * the property is holding that is not its own, a stay the system still believes
+ * is in progress, and an OTA booking that arrived without a room to put it in.
+ * Each needs a human decision, and none shows up anywhere else in the panel. An alert nobody can act on trains people to ignore the
  * ones they can.
  */
 
@@ -35,9 +35,19 @@ export type OverdueCheckout = {
   checkOut: Date;
 };
 
+export type ChannelBookingAlert = {
+  id: string;
+  channel: string;
+  otaBookingId: string;
+  guestName: string | null;
+  checkin: string | null;
+  reason: string;
+};
+
 export type OperationalAlerts = {
   refundsDue: RefundDue[];
   overdueCheckouts: OverdueCheckout[];
+  channelBookings: ChannelBookingAlert[];
 };
 
 /**
@@ -110,6 +120,36 @@ async function overdueCheckouts(): Promise<OverdueCheckout[]> {
 }
 
 /**
+ * OTA reservations AioSell delivered that could not be placed automatically —
+ * no free room of the type sold, a room code nobody mapped, a change after
+ * check-in. The guest believes they have a booking; until someone acts, the
+ * property does not. Logged by `recordAttention` in lib/aiosell.ts and cleared
+ * from Setup → Channel Manager.
+ *
+ * Front desk sees these too: placing a guest in a room is their job.
+ */
+async function channelBookings(): Promise<ChannelBookingAlert[]> {
+  const rows = await prisma.channelSyncLog.findMany({
+    where: { channel: "aiosell", status: "needs_attention" },
+    select: { id: true, payload: true, errorMessage: true },
+    orderBy: { createdAt: "asc" },
+    take: 50,
+  });
+  return rows.map((r) => {
+    const p = (r.payload ?? {}) as Record<string, unknown>;
+    const str = (v: unknown) => (typeof v === "string" ? v : null);
+    return {
+      id: r.id,
+      channel: str(p.channel) ?? "OTA",
+      otaBookingId: str(p.bookingId) ?? "",
+      guestName: str(p.guestName),
+      checkin: str(p.checkin),
+      reason: r.errorMessage ?? "",
+    };
+  });
+}
+
+/**
  * `includeMoney` is false for front desk.
  *
  * An overdue checkout is theirs to chase — they can walk to the room. A refund
@@ -117,9 +157,10 @@ async function overdueCheckouts(): Promise<OverdueCheckout[]> {
  * the wire entirely, rather than fetching it and hiding it in the markup.
  */
 export async function getOperationalAlerts(includeMoney: boolean): Promise<OperationalAlerts> {
-  const [refunds, overdue] = await Promise.all([
+  const [refunds, overdue, channel] = await Promise.all([
     includeMoney ? refundsDue() : Promise.resolve([]),
     overdueCheckouts(),
+    channelBookings(),
   ]);
-  return { refundsDue: refunds, overdueCheckouts: overdue };
+  return { refundsDue: refunds, overdueCheckouts: overdue, channelBookings: channel };
 }

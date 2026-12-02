@@ -5,7 +5,7 @@
 // Layer 1: PostgreSQL exclusion constraint (prisma/migrations/1_double_booking_guard)
 // Layer 2: Application-level availability check (fast pre-flight)
 // Layer 3: Row-level locking inside serializable transaction (race condition guard)
-// Layer 4: Channel manager sync — push to eZee Centrix after booking
+// Layer 4: Channel manager sync — free-room counts pushed to AioSell (lib/aiosell.ts)
 // Layer 5: Conflict detector — hourly cron that catches anything that slipped through
 // ─────────────────────────────────────────────
 
@@ -24,6 +24,16 @@ import {
 // TYPES
 // ─────────────────────────────────────────────
 
+/**
+ * Where a booking came from. The OTA values are what `channelSource()` in
+ * lib/aiosell.ts maps an AioSell `channel` onto; `other_ota` is any channel
+ * this list does not name yet, so an unfamiliar OTA still books rather than
+ * being refused.
+ */
+export type BookingSource =
+  | "website" | "walkin" | "phone"
+  | "booking_com" | "mmt" | "goibibo" | "agoda" | "airbnb" | "expedia" | "other_ota";
+
 export interface BookingInput {
   roomId: string;
   checkIn: Date;
@@ -35,7 +45,7 @@ export interface BookingInput {
   guestName: string;
   guestEmail: string;
   guestPhone: string;
-  source?: "website" | "walkin" | "phone" | "booking_com" | "mmt" | "goibibo";
+  source?: BookingSource;
   promoCode?: string;
   specialRequests?: string;
   sourceBookingId?: string;
@@ -63,10 +73,28 @@ export interface GroupBookingInput {
   guestName: string;
   guestEmail: string;
   guestPhone: string;
-  source?: "website" | "walkin" | "phone" | "booking_com" | "mmt" | "goibibo";
+  source?: BookingSource;
   promoCode?: string;
   specialRequests?: string;
   sourceBookingId?: string;
+  /**
+   * Stamped on the group, where a unique index on (source, reference) makes a
+   * second copy of the same channel reservation unrepresentable. Separate from
+   * `sourceBookingId` because an OTA *modification* creates the replacement
+   * group without it and moves the reference across only once the old stay is
+   * released — see `handleReservation` in lib/aiosell.ts.
+   */
+  groupSourceBookingId?: string;
+  /**
+   * The channel already priced this stay. One entry per room, in the same
+   * order as `rooms`: what the guest was charged for that room, and the GST
+   * inside it. When present the tariff, the rate plan and any promo are not
+   * consulted at all — the OTA's figure is the fact, and re-pricing it here
+   * would record an amount nobody paid.
+   */
+  channelPricing?: Array<{ totalAmount: number; taxAmount: number }>;
+  /** The channel says the guest pays on arrival (AioSell `pah`). See B-83. */
+  payAtHotel?: boolean;
 }
 
 export interface GroupBookingResult {
@@ -314,6 +342,66 @@ function scanForNextFree(
     }
   }
   return result;
+}
+
+/**
+ * How many rooms of each type are free on each night of `[start, end)`.
+ *
+ * What the channel manager is told it may sell. It reads through
+ * `loadOccupancy` — the same loader, the same "busy" predicate — as the wizard
+ * and /rooms, so an OTA can never be offered a room the website would refuse,
+ * nor be denied one the website would sell. A held, unpaid website booking
+ * counts as taken here exactly as it does there.
+ *
+ * Absolute counts, never deltas: a push built from this is correct whatever
+ * the channel believed before, which is what lets a failed push be repaired by
+ * the next one rather than leaving the channel permanently out by one.
+ *
+ * Inactive rooms are not counted. Every active room type appears in the result,
+ * at zero if every room of it is taken, so a sold-out night is pushed as 0
+ * rather than left out (and left at whatever the channel last heard).
+ */
+export async function freeRoomsByTypePerNight(
+  start: Date,
+  end: Date
+): Promise<Array<{ day: string; free: Record<string, number> }>> {
+  if (start >= end) return [];
+  const rooms = await prisma.room.findMany({
+    where: { isActive: true },
+    select: { id: true, roomType: true },
+  });
+  const busy = await loadOccupancy(rooms.map((r) => r.id), start, end);
+  const types = [...new Set(rooms.map((r) => r.roomType))];
+
+  const nights: Array<{ day: string; free: Record<string, number> }> = [];
+  for (let d = start; d < end; d = addDays(d, 1)) {
+    const free: Record<string, number> = Object.fromEntries(types.map((t) => [t, 0]));
+    for (const room of rooms) {
+      if (isFreeForStay(busy, room.id, d, 1)) free[room.roomType] += 1;
+    }
+    nights.push({ day: toDayString(d), free });
+  }
+  return nights;
+}
+
+/**
+ * Tell the channel manager that availability changed across `[from, to)`.
+ *
+ * Imported lazily because lib/aiosell.ts depends on this module (for
+ * `freeRoomsByTypePerNight`, `createGroupBooking` and friends); a static import
+ * back would close the cycle CLAUDE.md warns about for channel-manager.ts.
+ *
+ * Never throws, and does nothing at all until AioSell is configured. A booking
+ * that committed must not be reported as failed because an OTA could not be
+ * told about it — the daily full sync repairs a missed push.
+ */
+export async function announceInventoryChange(from: Date, to: Date): Promise<void> {
+  try {
+    const { notifyInventoryChange } = await import("@/lib/aiosell");
+    await notifyInventoryChange(from, to);
+  } catch (err) {
+    console.error("[booking-service] channel inventory push failed:", err);
+  }
 }
 
 // Check all rooms available for a date range
@@ -1171,30 +1259,63 @@ export async function createGroupBooking(input: GroupBookingInput): Promise<Grou
       console.error("[booking-service] stale-hold sweep failed:", err)
     );
 
-    const pricing = await priceRooms(input.rooms, input.checkIn, input.checkOut);
-    if (!pricing) {
-      return { success: false, error: "One of the selected rooms no longer exists", errorCode: "UNKNOWN" };
-    }
-    const { nights, lines: priced, subtotal: groupSubtotal } = pricing;
-
-    // Promo — claimed once for the whole party, against the whole subtotal.
-    // Claiming per room would spend N redemptions on one reservation, so a code
-    // capped at 50 uses could be exhausted by seventeen families.
+    let nights: number;
     let groupDiscount = 0;
-    if (input.promoCode) {
-      const claim = await claimPromo(input.promoCode, input.checkIn, nights, groupSubtotal);
-      if (!claim) {
-        return {
-          success: false,
-          error: "That promo code is no longer valid. Remove it and try again.",
-          errorCode: "PROMO_INVALID",
-        };
-      }
-      unspentPromoClaim = claim.id;
-      groupDiscount = claim.discount;
-    }
+    let lines: Array<{
+      req: GroupRoomRequest;
+      totalAmount: number;
+      discount: number;
+      cgstAmount: number;
+      sgstAmount: number;
+    }>;
+    let groupTotal: number;
 
-    const { lines, total: groupTotal } = splitDiscountAcrossRooms(priced, groupDiscount, nights);
+    if (input.channelPricing) {
+      // Priced by the channel. The figures are what the OTA charged, so the
+      // tariff is not consulted and no promo can apply — a code typed on our
+      // site has nothing to do with a stay sold on Booking.com.
+      if (input.channelPricing.length !== input.rooms.length) {
+        return { success: false, error: "Channel pricing does not match the rooms", errorCode: "UNKNOWN" };
+      }
+      nights = daysBetween(input.checkIn, input.checkOut);
+      lines = input.rooms.map((req, i) => {
+        const p = input.channelPricing![i];
+        const cgst = round2(p.taxAmount / 2);
+        return {
+          req,
+          totalAmount: round2(p.totalAmount),
+          discount: 0,
+          cgstAmount: cgst,
+          sgstAmount: round2(p.taxAmount - cgst),
+        };
+      });
+      groupTotal = round2(lines.reduce((s, l) => s + l.totalAmount, 0));
+    } else {
+      const pricing = await priceRooms(input.rooms, input.checkIn, input.checkOut);
+      if (!pricing) {
+        return { success: false, error: "One of the selected rooms no longer exists", errorCode: "UNKNOWN" };
+      }
+      const { lines: priced, subtotal: groupSubtotal } = pricing;
+      nights = pricing.nights;
+
+      // Promo — claimed once for the whole party, against the whole subtotal.
+      // Claiming per room would spend N redemptions on one reservation, so a code
+      // capped at 50 uses could be exhausted by seventeen families.
+      if (input.promoCode) {
+        const claim = await claimPromo(input.promoCode, input.checkIn, nights, groupSubtotal);
+        if (!claim) {
+          return {
+            success: false,
+            error: "That promo code is no longer valid. Remove it and try again.",
+            errorCode: "PROMO_INVALID",
+          };
+        }
+        unspentPromoClaim = claim.id;
+        groupDiscount = claim.discount;
+      }
+
+      ({ lines, total: groupTotal } = splitDiscountAcrossRooms(priced, groupDiscount, nights));
+    }
 
     // One number for the party, whatever it costs in rooms. The desk and the
     // guest quote this; the child rows hang `/1`, `/2` off it so a single room
@@ -1227,6 +1348,7 @@ export async function createGroupBooking(input: GroupBookingInput): Promise<Grou
             children: input.children ?? 0,
             promoCode: input.promoCode?.trim(),
             source: input.source ?? "website",
+            sourceBookingId: input.groupSourceBookingId,
           },
         });
 
@@ -1261,6 +1383,7 @@ export async function createGroupBooking(input: GroupBookingInput): Promise<Grou
               paymentStatus: "pending",
               source: input.source ?? "website",
               sourceBookingId: input.sourceBookingId,
+              payAtHotel: input.payAtHotel ?? false,
               // Stored as claimed, so the booking and `promotions.code` agree.
               promoCode: input.promoCode?.trim(),
               specialRequests: input.specialRequests,
@@ -1301,6 +1424,9 @@ export async function createGroupBooking(input: GroupBookingInput): Promise<Grou
     } catch (err) {
       console.error(`[booking-service] post-commit bookkeeping failed for ${groupNumber}:`, err);
     }
+
+    // The rooms just left the shelf, so the channels must stop selling them.
+    await announceInventoryChange(input.checkIn, input.checkOut);
 
     return {
       success: true,
@@ -1556,7 +1682,7 @@ export async function expireStalePaymentHolds(
       razorpayPaymentId: null,
       createdAt: { lt: cutoff },
     },
-    select: { id: true, bookingNumber: true, guestId: true, razorpayOrderId: true, groupId: true },
+    select: { id: true, bookingNumber: true, guestId: true, razorpayOrderId: true, groupId: true, checkIn: true, checkOut: true },
     take: HOLD_SWEEP_LIMIT,
   });
 
@@ -1569,7 +1695,7 @@ export async function expireStalePaymentHolds(
   const siblings = groupIds.length
     ? await prisma.booking.findMany({
         where: { groupId: { in: groupIds }, status: "confirmed", paymentStatus: "pending" },
-        select: { id: true, bookingNumber: true, guestId: true, razorpayOrderId: true, groupId: true },
+        select: { id: true, bookingNumber: true, guestId: true, razorpayOrderId: true, groupId: true, checkIn: true, checkOut: true },
       })
     : [];
 
@@ -1583,6 +1709,9 @@ export async function expireStalePaymentHolds(
   }
 
   const voided: string[] = [];
+  // The span of nights the voided holds gave back, for the channel push below.
+  let freedFrom: Date | null = null;
+  let freedTo: Date | null = null;
   const guestIds = new Set<string>();
   let retained = 0;
 
@@ -1638,6 +1767,8 @@ export async function expireStalePaymentHolds(
 
     for (const b of unit) {
       voided.push(b.id);
+      if (!freedFrom || b.checkIn < freedFrom) freedFrom = b.checkIn;
+      if (!freedTo || b.checkOut > freedTo) freedTo = b.checkOut;
       if (b.guestId) guestIds.add(b.guestId);
     }
 
@@ -1661,6 +1792,9 @@ export async function expireStalePaymentHolds(
   for (const guestId of guestIds) {
     await recalcGuestTotals(prisma, guestId);
   }
+
+  // Rooms are back on the shelf; the channels may sell them again.
+  if (freedFrom && freedTo) await announceInventoryChange(freedFrom, freedTo);
 
   return { expired: voided.length, retained };
 }
@@ -1697,7 +1831,7 @@ export async function runNightAudit() {
   // Re-running is safe: `status: "confirmed"` excludes anything already marked.
   const missed = await prisma.booking.findMany({
     where: { checkIn: { lt: today }, status: "confirmed", actualCheckin: null },
-    select: { id: true, guestId: true },
+    select: { id: true, guestId: true, checkOut: true },
   });
   const noShows = await prisma.booking.updateMany({
     where: { id: { in: missed.map((b) => b.id) } },
@@ -1708,6 +1842,12 @@ export async function runNightAudit() {
   for (const guestId of new Set(missed.map((b) => b.guestId))) {
     await recalcGuestTotals(prisma, guestId);
   }
+  // A no-show's remaining nights are sellable again — on the channels too.
+  const lastFreed = missed.reduce<Date | null>(
+    (max, b) => (b.checkOut > today && (!max || b.checkOut > max) ? b.checkOut : max),
+    null
+  );
+  if (lastFreed) await announceInventoryChange(today, lastFreed);
 
   // Flag due check-outs.
   //

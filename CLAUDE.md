@@ -553,6 +553,7 @@ from 7. The right move if latency to Indian guests ever matters is to move the
 | `/api/cron/night-audit` | `15 0 * * *` (05:45 IST) | Mark no-shows, flag arrivals/departures |
 | `/api/cron/expire-holds` | `30 0 * * *` (06:00 IST) | Release rooms held by unpaid bookings |
 | `/api/cron/detect-conflicts` | `45 0 * * *` (06:15 IST) | Double-booking safety net |
+| `/api/cron/channel-sync` | `0 1 * * *` (06:30 IST) | AioSell: re-publish free rooms, re-read missed OTA bookings — no-op until configured |
 
 Constraints worth knowing before editing the schedule:
 - **Vercel schedules in UTC**, not IST. `runNightAudit()` derives "yesterday"
@@ -582,8 +583,10 @@ Constraints worth knowing before editing the schedule:
   idempotent and bounded per run, so raising the frequency needs no other
   change. `createBooking` sweeps the room it is booking, which covers a guest
   looking straight at a held room; the cron is what keeps the *listing* honest.
-- **`/api/cron/pull-ota` is deliberately unscheduled** — it targets eZee
-  Centrix, which this property does not use. See `CHANNEL-MANAGER-PLAN.md`.
+- **`channel-sync` runs after the audit and the hold sweep on purpose**, so the
+  counts it publishes include what those released — but on Hobby that is a
+  nominal order, not a guarantee (above). It is idempotent either way: a
+  later run publishes the same absolute counts.
 
 Auth: Vercel sends `Authorization: Bearer $CRON_SECRET` when `CRON_SECRET` is
 set as a project env var. Guard every cron route with `denyIfNotCron(req)` from
@@ -1000,6 +1003,65 @@ quoted a number and that is what the guest pays. Overrides are recorded in the
 audit log (`rateOverridden`, `nightlyRate`) because they are the one figure a
 manager may need to question later. Any `frontdesk` user can set one; there is
 no approval step.
+
+## AioSell channel manager — `lib/aiosell.ts`
+OTA distribution. AioSell holds the connections to Booking.com, MakeMyTrip,
+Goibibo, Agoda, Airbnb and the rest; this application talks only to AioSell.
+**Inert until every `AIOSELL_*` variable is set** (`.env.example`), and
+Setup → Channel Manager says which one is missing. Go-live checklist and the
+decisions behind it: `CHANNEL-MANAGER-PLAN.md`.
+
+**Free rooms go out; bookings come in; prices do not move.** OTA rates are
+managed in AioSell's dashboard by the owner's choice, so nothing here pushes a
+rate.
+
+- **Every change to what can be sold calls `announceInventoryChange(from, to)`.**
+  Booking created (inside `createGroupBooking`), cancelled (admin route,
+  voided payment, OTA cancel), hold expired, no-show, date blocked or unblocked,
+  late payment reinstated. **A new path that frees or takes a room must call it
+  too** — otherwise the OTAs keep selling the old answer until the next daily
+  sync. It never throws and is a no-op until configured.
+- **Counts are absolute, from the shared occupancy loader.**
+  `freeRoomsByTypePerNight` reads through `loadOccupancy`, the same predicate
+  as the wizard and /rooms, so an unpaid website hold counts as taken and an
+  OTA cannot be offered a room the site would refuse. Never push "one fewer":
+  a failed delta leaves a channel permanently wrong; an absolute count is
+  repaired by the next push.
+- **AioSell's `endDate` is inclusive.** Every other range in this codebase is
+  half-open; `buildInventoryUpdates` is where the conversion lives.
+- **OTA bookings go through `createGroupBooking` with `channelPricing`** — the
+  OTA's amounts, not our tariff, and no promo. Same lock, same exclusion
+  constraint, same numbering. The server picks the rooms (the OTA sold a type).
+- **Exactly once.** `booking_groups (source, source_booking_id)` is unique
+  (`9_1_channel_booking_ref`). A modification books the new stay *without* the
+  reference, releases the old one, then moves the reference across — the old
+  group must give it up first or the index refuses.
+- **The webhook answers 200 for every decided outcome**, including "no room —
+  recorded for staff". AioSell retries a non-2xx three times, 15s apart, then
+  gives up; a refusal would leave the booking existing only on the OTA. Only a
+  transient failure is a 5xx. It **fails shut** (503) without its credentials.
+- **No room is a `needs_attention` row in `channel_sync_log`**, surfaced by
+  `lib/alerts.ts` in the dashboard banner (front desk included) and cleared on
+  Setup → Channel Manager. Deduplicated per OTA booking, because the daily
+  catch-up re-reads every reservation.
+- **Card data is never stored.** `loggableReservation` picks fields explicitly;
+  nothing decrypts `creditCard`. Holding card numbers would make this a PCI
+  system.
+- **OTA guests often have no phone.** `resolveGuest` matches the directory on
+  phone, so a masked one is replaced with `ota:<source>:<id>`, or every
+  Booking.com guest would merge into one directory entry.
+- **`pah` is the only payment signal, and it is reliable**: `true` = the guest
+  pays on arrival, `false` = prepaid to the channel (AioSell's own context
+  file). It sets `bookings.pay_at_hotel`, which keeps the row out of
+  reconciliation until the desk presses **Record Payment**
+  (`/api/admin/bookings/[id]/collect-payment` → `cash`). Only an explicit
+  `true` sets it; never infer it from the amount (B-83).
+- **Reporting a no-show to the OTA is a manager's button, never the night
+  audit.** `markNoShowAtChannel` — Booking.com and Goibibo/MakeMyTrip (`gommt`)
+  only, once per OTA booking, and only for a booking already `no_show`. The
+  channel may charge the guest a fee, and the audit marks no-shows the morning
+  after arrival day while a late guest may still be on the road. Do not wire it
+  into `runNightAudit`.
 
 ## Security headers — `next.config.mjs`
 Sent on every route: a CSP, `X-Frame-Options`, `X-Content-Type-Options`,
@@ -1484,13 +1546,15 @@ not, because pricing, allocation and the room lock are genuinely one unit.
 | Module | Holds | Depends on booking-service? |
 |---|---|---|
 | `lib/document-numbers.ts` | `nextDailyNumber`, `nextBookingNumber` | no — re-exported from there for `createGroupBooking` |
-| `lib/channel-manager.ts` | `syncWithChannelManager`, `pullOTABookings`, `detectConflicts` | **yes** — so booking-service must *not* re-export it |
+| `lib/channel-manager.ts` | `detectConflicts` | no |
+| `lib/aiosell.ts` | the AioSell channel manager — see below | **yes** — so booking-service must *not* import it statically |
 
 The asymmetry is the point. `document-numbers` imports nothing back, so a
-re-export is safe and existing imports keep working. `channel-manager` calls
-`getAvailableRooms` and `createBooking`, so re-exporting it from
-booking-service would close an import cycle — its three call sites import from
-`@/lib/channel-manager` directly instead.
+re-export is safe and existing imports keep working. `aiosell` calls
+`createGroupBooking`, `getAvailableRooms` and `freeRoomsByTypePerNight`, so a
+static import from booking-service back into it would close a cycle.
+`announceInventoryChange` reaches it with a lazy `import()` for exactly that
+reason; everything else imports `@/lib/aiosell` directly.
 
 Bookings are only one of three callers of `nextDailyNumber`; laundry dispatch
 and invoice generation allocate their own sequences from the same table, and
@@ -1553,6 +1617,20 @@ applied, not replayed. The migrations are:
 | `9_contact_inquiry_handled` | `contact_inquiries.handled_at` / `handled_by`, plus a partial index for the open view |
 | `10_content_english_only` | `packages` Hindi/Marathi columns made nullable, duplicate packages and testimonials removed, `packages.name_en` made unique, `blog_posts.excerpt`/`category` added, content indexes |
 | `13_payment_idempotency` | Unique index on `payments (razorpay_payment_id, booking_id)` — two settlement paths now race for every online payment |
+| `9_1_channel_booking_ref` | `booking_groups.source_booking_id` + unique `(source, source_booking_id)` — one OTA reservation, one stay, however often AioSell delivers it |
+| `9_2_booking_pay_at_hotel` | `bookings.pay_at_hotel` — an OTA guest who pays on arrival is not revenue until the desk collects (B-83) |
+
+**Migrations apply in alphabetical order, not numeric.** On a fresh database
+`10_…` through `13_…` run *before* `2_…`, because Prisma sorts directory
+names as strings. They survive that only because none of them touches a table
+created by 2–9. `9_1_channel_booking_ref` is named so it sorts after
+`7_booking_groups`, which it alters — it was first written as `14_…` and
+failed on an empty database with "relation booking_groups does not exist",
+while passing on Neon where 0–13 were already applied. Renaming an applied
+migration rewrites history, so the numbering cannot be fixed retroactively:
+**name a new migration so it sorts after everything it depends on** (`9_2_…`,
+`9_3_…` while they last), and check it with `migrate deploy` against an
+empty database, not only against Neon.
 
 **`\d` does not work in this database's regex operator.** `'LB-20260727-01' ~
 '^LB-\d{8}-\d+$'` evaluates *false* on Neon while the `[0-9]` form is true, so
@@ -1701,5 +1779,8 @@ has no copy of it; the template is what a new checkout starts from.
   webhook is created. **Unset means every delivery 503s**, so a guest who closes
   the tab mid-checkout is rescued only by the next hold sweep. Fails shut, like
   `JWT_SECRET` and `CRON_SECRET`.
+- `AIOSELL_*` — the channel manager; eight variables, all blank means off.
+  The two `AIOSELL_WEBHOOK_*` fail shut like `JWT_SECRET`. See **AioSell
+  channel manager** above and `.env.example`.
 - `BOOKING_HOLD_MINUTES` — optional, default 60. How long an unpaid website
   booking keeps its room before `expireStalePaymentHolds()` voids it.
