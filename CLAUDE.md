@@ -1676,6 +1676,7 @@ database; the fourth writes and cleans up after itself.
 | `npx tsx scripts/perf-client.ts` | **what the browser pays** — LCP, CLS, main-thread blocking and bytes, in Chromium at phone size |
 | `npx tsx prisma/verify-booking-race.ts n` | the **write** path: n simultaneous bookings for one room, exactly one winner |
 | `npx tsx scripts/verify-webhook.ts` | that `/api/payment/webhook` is reachable, its secret matches, and the raw body survives the request path — read-only, safe against production |
+| `npx tsx scripts/verify-aiosell.ts` | that the AioSell credentials are accepted, AioSell's room ids, and the reservations it holds — read-only unless `--push` |
 
 **Count round trips, do not trust the clock.** `DATABASE_URL` is a Neon
 endpoint in us-east-1: a statement costs ~250ms from a laptop in India and a

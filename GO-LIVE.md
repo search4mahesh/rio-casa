@@ -14,15 +14,39 @@ Variables (Production). Each bug id (B-84 …) is in `BUGS.md`.
 
 ---
 
+## 0. The domain — several items below depend on it
+
+- [ ] **Register `riocasa.in`** — *(B-92, High)*
+  It does not exist yet (DNS `NXDOMAIN`), but the site already publishes
+  `info@riocasa.in` and sends email from `@riocasa.in`. Buy it (Vercel → Domains
+  is simplest, since it attaches to the site directly), then:
+  - [ ] Point it at the Vercel project and set `NEXT_PUBLIC_SITE_URL` to it (§2).
+  - [ ] Set up mailboxes — at least `info@` and `bookings@` (Google Workspace,
+        Zoho Mail, or free forwarding to an existing inbox).
+  - [ ] Verify the domain in **Resend** (add the DNS records it gives you) so
+        confirmation emails can send from `EMAIL_FROM`.
+  - [ ] Check `EMAIL_RESORT` in Vercel names a mailbox someone reads.
+
+---
+
 ## 1. Blockers — a guest cannot pay until these are set
 
-- [ ] **Razorpay live keys** — *(B-84, Critical)*
-  Currently placeholders, so every booking fails at the payment step with
-  "We could not start the payment." Set all three to the real values from the
-  Razorpay dashboard, then redeploy:
+- [x] **Razorpay test keys** — *(B-84, fixed 2026-12-05)* — set in Vercel and
+  verified end to end (see §4).
+- [ ] **Razorpay live keys** — once KYC is approved, generate **Live Mode** keys
+  and replace all three, then redeploy with the build cache off:
   - `RAZORPAY_KEY_ID`
   - `RAZORPAY_KEY_SECRET`
   - `NEXT_PUBLIC_RAZORPAY_KEY_ID` *(baked into the bundle — redeploy after)*
+- [ ] **Automatic capture is on** — orders are created without a capture flag,
+  so the account setting decides. The test payment came back `authorized`; in
+  the Razorpay dashboard, Transactions → Payments → `pay_U8NUJrkudzlU95` should
+  read **Captured**, and Account & Settings → Payment capture should be
+  **Automatic**. An authorised-but-uncaptured payment is auto-refunded after a
+  few days while the booking still reads `paid`.
+- [ ] **Resend key** — *(B-93, High)* `RESEND_API_KEY` in Vercel is rejected
+  ("API key is invalid"), so no guest gets a confirmation email. Set a real key;
+  sending from `@riocasa.in` also needs §0.
 
 - [ ] **Razorpay webhook** — *(B-87, Medium)*
   Without it, a guest who closes the tab after paying is left unconfirmed until
@@ -88,8 +112,16 @@ Variables (Production). Each bug id (B-84 …) is in `BUGS.md`.
 
 ## 4. Before announcing — one real end-to-end test
 
-The paid path has **never run on production**, because the payment keys have
-always been placeholders. Once section 1 is done:
+**Test mode — passed 2026-12-05.** `BK-20270210-001` (Standard, 10–11 Feb 2027,
+₹4,500 + ₹540 GST = ₹5,040) went through the live site: wizard → booking created
+→ Razorpay checkout → test net-banking payment → `/api/payment/verify` →
+"Booking Confirmed!" page → database `confirmed`/`paid`, one `completed` payment
+row, guest totals and audit log (`booking_created`, `payment_received`) written
+→ cancelled by a manager → room offered again, guest totals back to 0.
+**Failed:** the confirmation email (B-93), while the page claimed it was sent
+(B-94).
+
+Still to do with **live** keys, since test mode moves no real money:
 
 - [ ] Make one real low-value booking through the website and pay it.
 - [ ] Confirm the whole chain fires: **payment captured → confirmation page →
@@ -122,7 +154,9 @@ manager is used — not AioSell's booking engine or PMS. Full detail in
 ## What was already verified working (2026-12-05)
 
 Public site (all pages, phone + desktop), booking wizard through all four steps,
-server-side pricing and GST, availability (144-check inventory verifier), the
+server-side pricing and GST, a test-mode Razorpay payment settled end to end,
+availability (144-check inventory verifier), the
 contact form, admin panel across all four roles, role-based access control,
 login rate-limiting, security headers, performance, and data integrity. Unit
-suite: 1008 passing. The only functional gap is the payment configuration above.
+suite: 1008 passing. The remaining gaps are configuration: live payment keys,
+email (Resend + the domain), and the placeholder contact details.

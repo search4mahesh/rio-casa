@@ -55,9 +55,12 @@ later; nothing here assumes it never will.
 2. **Agree a webhook username/password** with AioSell, and give them the
    webhook address: `https://<domain>/api/channel/aiosell` (shown on
    Setup → Channel Manager).
-3. **Map room types.** AioSell's property-details endpoint
-   (`GET {base}/property_details/{hotelCode}?partnerId={pms}`) lists their
-   `room_id`s. Set `AIOSELL_ROOM_CODES=standard=…,deluxe=…,luxury=…,family=…`.
+3. **Check the credentials and map room types.** With the four credential
+   variables in `.env`, `npx tsx scripts/verify-aiosell.ts` calls AioSell's
+   property-details endpoint and prints their `room_id`s, then reads the
+   reservations AioSell holds. Read-only. Set
+   `AIOSELL_ROOM_CODES=standard=…,deluxe=…,luxury=…,family=…` from its output,
+   then `--push` sends real counts for the next 7 nights — that one writes.
 4. **Set the eight `AIOSELL_*` variables** (see `.env.example`) in the Vercel
    project, Production environment.
 5. **Apply the migrations** (`9_1_channel_booking_ref`, `9_2_booking_pay_at_hotel`): `npx prisma migrate deploy` (with
