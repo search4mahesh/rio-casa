@@ -88,6 +88,18 @@ describe("allocate", () => {
     expect(plan.totalExtraBeds).toBe(0); // 2 + 4 = 6 base beds, no rollaway needed
   });
 
+  it("puts the one needed bed where it does not cross the GST slab (B-88)", () => {
+    // family(4) + standard(2) = 6 base beds; a party of 7 needs one rollaway.
+    // A bed in the ₹7,500 family room lifts it to ₹8,500 → 18% GST on the whole
+    // room; the same bed in the ₹4,500 standard stays at 12%. Bed must go to the
+    // standard, though "family" sorts first alphabetically and the bed rates tie.
+    const plan = allocate({ standard: 1, family: 1 }, CATS, 7);
+    expect(plan.totalExtraBeds).toBe(1);
+    const byType = Object.fromEntries(plan.lines.map((l) => [l.roomType, l.extraBeds]));
+    expect(byType.standard).toBe(1);
+    expect(byType.family).toBe(0);
+  });
+
   it("cannot select more rooms than are free", () => {
     const plan = allocate({ family: 9 }, CATS, 20);
     expect(plan.lines[0].rooms).toBe(1);

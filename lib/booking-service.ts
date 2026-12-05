@@ -19,6 +19,7 @@ import {
   type Allocation,
   type RoomSelection,
 } from "@/lib/room-capacity";
+import { GST_SLAB_THRESHOLD } from "@/lib/gst";
 
 // ─────────────────────────────────────────────
 // TYPES
@@ -755,7 +756,7 @@ export function applyGst(subtotal: number, discount: number, nights: number): St
   // negative total no matter who calls it.
   const taxableAmount = Math.max(0, subtotal - discount);
   const avgNightly = taxableAmount / nights;
-  const gstRate = avgNightly <= 7500 ? 6 : 9; // each component (CGST + SGST)
+  const gstRate = avgNightly <= GST_SLAB_THRESHOLD ? 6 : 9; // each component (CGST + SGST)
   const cgstAmount = Math.round(taxableAmount * gstRate) / 100;
   const sgstAmount = Math.round(taxableAmount * gstRate) / 100;
   return {

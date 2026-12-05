@@ -9,6 +9,7 @@
  * charged `quoteStay` → `applyGst` (B-02); an allocator is a bigger surface for
  * the same mistake, because the guest is agreeing to a *set* of rooms.
  */
+import { extraBedNightlyCost } from "@/lib/gst";
 
 /** A room category as the allocator sees it. */
 export type AllocatableCategory = {
@@ -123,12 +124,16 @@ export function allocate(
   const baseCapacity = chosen.reduce((sum, c) => sum + c.rooms * c.cat.maxGuests, 0);
   let shortfall = Math.max(0, guests - baseCapacity);
 
-  // Cheapest bed first; ties broken on room type so the order is total.
+  // Cheapest bed first — by GST-inclusive marginal cost, not the bare bed
+  // rate. The slabs are equal (every room is ₹1,000), but a bed in the ₹7,500
+  // family room lifts it across the ₹7,500 GST slab and taxes the whole room
+  // at 18%, while the same bed in a ₹4,500 standard stays at 12% (B-88).
+  // Ties broken on room type so the order is total.
+  const bedCost = (c: (typeof chosen)[number]) =>
+    extraBedNightlyCost(c.cat.pricePerNight, c.cat.extraBedRate);
   const bedOrder = [...chosen]
     .filter((c) => c.cat.extraBed)
-    .sort((a, b) =>
-      a.cat.extraBedRate - b.cat.extraBedRate || a.cat.roomType.localeCompare(b.cat.roomType)
-    );
+    .sort((a, b) => bedCost(a) - bedCost(b) || a.cat.roomType.localeCompare(b.cat.roomType));
 
   const beds = new Map<string, number>();
   for (const { cat, rooms } of bedOrder) {
