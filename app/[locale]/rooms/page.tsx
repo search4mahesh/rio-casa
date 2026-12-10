@@ -225,7 +225,7 @@ export default async function RoomsPage({
                       <span className="font-serif text-2xl text-primary">
                         ₹{room.pricePerNight.toLocaleString("en-IN")}
                       </span>
-                      <span className="font-sans text-xs text-earth-text/70 ml-1">{t("perNight")}</span>
+                      <span className="font-sans text-xs text-earth-text/70 ml-1">{t("perNightPlusGst")}</span>
                     </div>
                     <div className="flex items-center gap-1 text-earth-text/70 text-sm">
                       <Users size={14} />

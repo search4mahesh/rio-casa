@@ -166,13 +166,15 @@ describe("getBlogPosts / getBlogPost", () => {
 });
 
 describe("getGalleryImages", () => {
-  it("orders by category then explicit sort order", async () => {
+  // Category first put "amenities" — staircases and corridors — at the top of
+  // "All Photos" purely by the alphabet. The curated order is the order.
+  it("orders by the curated sort order, not by category", async () => {
     db.galleryImage.findMany.mockResolvedValue([]);
     await getGalleryImages();
 
     expect(db.galleryImage.findMany.mock.calls[0][0].orderBy).toEqual([
-      { category: "asc" },
       { sortOrder: "asc" },
+      { id: "asc" },
     ]);
   });
 

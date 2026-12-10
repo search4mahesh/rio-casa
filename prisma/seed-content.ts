@@ -25,6 +25,11 @@ import { makeScriptClient } from "./script-client";
 import { BLOG_POSTS } from "../lib/blog-posts";
 
 const EXCLUSIVE = process.argv.includes("--exclusive");
+// `--only=gallery` (or any comma-separated subset of packages, testimonials,
+// blog, gallery) seeds just those. Re-ordering the gallery should not also
+// rewrite testimonials a manager has approved or edited since the last seed.
+const ONLY = process.argv.find((a) => a.startsWith("--only="))?.slice("--only=".length).split(",");
+const wants = (part: string) => !ONLY || ONLY.includes(part);
 
 const prisma = makeScriptClient();
 
@@ -137,35 +142,42 @@ const TESTIMONIALS = [
 ];
 
 // ─────────────────────────────────────────────────────────────
-// Gallery — from app/[locale]/gallery/page.tsx
+// Gallery
 //
-// `sortOrder` preserves the order the page hardcoded; the categories match the
-// filter buttons it already renders.
+// The array order IS the page order: `sortOrder` is the index here, and
+// `getGalleryImages` sorts on nothing else. Curated, not grouped — the first
+// row a visitor sees is what people travel to Mahabaleshwar for (the view,
+// the bathtub, the balconies, the building in daylight), and the corridors,
+// staircases and the night shot come last. It used to open on a door, a
+// corridor, a WC and two staircases, because the reader sorted by category
+// and "amenities" comes first in the alphabet.
+//
+// Categories still match the filter buttons the page renders.
 // ─────────────────────────────────────────────────────────────
 const GALLERY: Array<{ url: string; category: string; altText: string }> = [
-  { url: "/images/rooms/deluxe-main.jpg",        category: "rooms",     altText: "Standard Room — double bed with wood ceiling" },
-  { url: "/images/rooms/premium-bed.jpg",        category: "rooms",     altText: "Luxury Room — upholstered headboard" },
+  { url: "/images/rooms/view-forest.jpg",        category: "nature",    altText: "Forest view from room window" },
   { url: "/images/rooms/premium-bathtub.jpg",    category: "rooms",     altText: "Luxury Room — soaking bathtub" },
-  { url: "/images/rooms/family-main.jpg",        category: "rooms",     altText: "Family Room — two double beds" },
-  { url: "/images/rooms/family-beds.jpg",        category: "rooms",     altText: "Family Room — side-by-side beds" },
-  { url: "/images/rooms/deluxe-wardrobe.jpg",    category: "rooms",     altText: "Standard Room — wardrobe and TV unit" },
-  { url: "/images/rooms/bathroom-vessel.jpg",    category: "rooms",     altText: "Ensuite bathroom — vessel sink and round mirror" },
-  { url: "/images/rooms/bathroom-grey.jpg",      category: "rooms",     altText: "Ensuite bathroom — grey marble" },
-  { url: "/images/rooms/bathroom-dark.jpg",      category: "rooms",     altText: "Ensuite bathroom — dark marble tiles" },
-  { url: "/images/rooms/room-entrance.jpg",      category: "rooms",     altText: "Room entrance" },
   { url: "/images/rooms/balcony-chairs.jpg",     category: "amenities", altText: "Private balcony — rattan chairs and table" },
-  { url: "/images/rooms/balcony-courtyard.jpg",  category: "amenities", altText: "Balcony — courtyard view" },
+  { url: "/images/hero/exterior-front.jpg",      category: "nature",    altText: "Rio Casa — front view" },
+  { url: "/images/rooms/premium-bed.jpg",        category: "rooms",     altText: "Luxury Room — upholstered headboard" },
   { url: "/images/rooms/balcony-wide.jpg",       category: "amenities", altText: "Balcony — wide open view" },
+  { url: "/images/rooms/family-main.jpg",        category: "rooms",     altText: "Family Room — two double beds" },
   { url: "/images/rooms/tea-coffee.jpg",         category: "amenities", altText: "In-room tea & coffee station" },
+  { url: "/images/hero/exterior-courtyard.jpg",  category: "nature",    altText: "Resort courtyard" },
+  { url: "/images/rooms/deluxe-main.jpg",        category: "rooms",     altText: "Standard Room — double bed with wood ceiling" },
+  { url: "/images/rooms/balcony-courtyard.jpg",  category: "amenities", altText: "Balcony — courtyard view" },
+  { url: "/images/hero/exterior-wide.jpg",       category: "nature",    altText: "Rio Casa — wide angle" },
+  { url: "/images/rooms/family-beds.jpg",        category: "rooms",     altText: "Family Room — side-by-side beds" },
+  { url: "/images/rooms/bathroom-vessel.jpg",    category: "rooms",     altText: "Ensuite bathroom — vessel sink and round mirror" },
+  { url: "/images/rooms/deluxe-wardrobe.jpg",    category: "rooms",     altText: "Standard Room — wardrobe and TV unit" },
+  { url: "/images/rooms/bathroom-grey.jpg",      category: "rooms",     altText: "Ensuite bathroom — grey marble" },
+  { url: "/images/rooms/room-entrance.jpg",      category: "rooms",     altText: "Room entrance" },
+  { url: "/images/rooms/bathroom-dark.jpg",      category: "rooms",     altText: "Ensuite bathroom — dark marble tiles" },
+  { url: "/images/hero/hero-night.jpg",          category: "nature",    altText: "Rio Casa at night" },
   { url: "/images/gallery/amenities/staircase-wood.jpg",    category: "amenities", altText: "Staircase — polished wood floor" },
   { url: "/images/gallery/amenities/staircase-granite.jpg", category: "amenities", altText: "Staircase — granite steps and steel railing" },
   { url: "/images/gallery/rooms/corridor-upper.jpg",        category: "amenities", altText: "Upper-floor corridor" },
   { url: "/images/gallery/rooms/corridor-lower.jpg",        category: "amenities", altText: "Ground-floor corridor" },
-  { url: "/images/rooms/view-forest.jpg",        category: "nature",    altText: "Forest view from room window" },
-  { url: "/images/hero/exterior-front.jpg",      category: "nature",    altText: "Rio Casa — front view" },
-  { url: "/images/hero/exterior-wide.jpg",       category: "nature",    altText: "Rio Casa — wide angle" },
-  { url: "/images/hero/exterior-courtyard.jpg",  category: "nature",    altText: "Resort courtyard" },
-  { url: "/images/hero/hero-night.jpg",          category: "nature",    altText: "Rio Casa at night" },
 ];
 
 async function seedPackages() {
@@ -270,12 +282,12 @@ async function seedGallery() {
 async function main() {
   console.log(`\nSeeding site content${EXCLUSIVE ? " (exclusive)" : ""}…\n`);
 
-  await seedPackages();
-  await seedTestimonials();
-  await seedBlog();
-  await seedGallery();
+  if (wants("packages")) await seedPackages();
+  if (wants("testimonials")) await seedTestimonials();
+  if (wants("blog")) await seedBlog();
+  if (wants("gallery")) await seedGallery();
 
-  if (!EXCLUSIVE) {
+  if (!EXCLUSIVE && !ONLY) {
     const strayPackages = await prisma.package.count({
       where: { nameEn: { notIn: PACKAGES.map((p) => p.nameEn) }, isActive: true },
     });

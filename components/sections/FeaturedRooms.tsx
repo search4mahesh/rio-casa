@@ -24,20 +24,24 @@ export default async function FeaturedRooms({ locale }: { locale: string }) {
           <h2 className="section-heading">{t("featuredRoomsTitle")}</h2>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+        {/* Two columns at every desktop width. The property sells four room
+            types, and three columns left the fourth alone on a row of its own,
+            reading as an afterthought. Capped in width so the 2 × 2 stays a
+            set of cards rather than four banners. */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-8 max-w-5xl mx-auto">
           {categories.map((room) => (
             <div
               key={room.slug}
               className="bg-earth-white rounded-sm overflow-hidden shadow-sm hover:shadow-md transition-shadow group flex flex-col"
             >
               {/* Image */}
-              <div className="relative h-56 overflow-hidden">
+              <div className="relative h-56 md:h-64 overflow-hidden">
                 <Image
                   src={room.marketing.heroImage}
                   alt={room.marketing.heroAlt}
                   fill
                   className="object-cover group-hover:scale-105 transition-transform duration-500"
-                  sizes="(max-width: 768px) 100vw, 33vw"
+                  sizes="(max-width: 768px) 100vw, 512px"
                 />
                 {room.marketing.highlight && (
                   <span className="absolute top-3 left-3 bg-accent text-white text-xs font-sans font-medium px-2.5 py-1 rounded-full flex items-center gap-1.5">
@@ -67,7 +71,11 @@ export default async function FeaturedRooms({ locale }: { locale: string }) {
                 <div className="flex items-center justify-between mt-auto">
                   <div>
                     <span className="font-serif text-2xl text-primary">₹{room.pricePerNight.toLocaleString("en-IN")}</span>
-                    <span className="font-sans text-xs text-earth-text/70 ml-1">{rooms("perNight")}</span>
+                    {/* "+ GST" on the card, not only on the detail page: the
+                        first total a guest is shown is the card's figure plus
+                        12–18%, and a card that did not say so reads as a
+                        bait price at checkout. */}
+                    <span className="font-sans text-xs text-earth-text/70 ml-1">{rooms("perNightPlusGst")}</span>
                   </div>
                   <Link href={`${prefix}/rooms/${room.slug}`} className="btn-outline text-sm py-2 px-4">
                     {rooms("bookRoom")}
@@ -79,7 +87,7 @@ export default async function FeaturedRooms({ locale }: { locale: string }) {
         </div>
 
         <div className="text-center mt-10">
-          <Link href={`${prefix}/rooms`} className="btn-outline">View All Rooms</Link>
+          <Link href={`${prefix}/rooms`} className="btn-outline">{t("viewAllRooms")}</Link>
         </div>
       </div>
     </section>

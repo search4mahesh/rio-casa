@@ -19,7 +19,12 @@
     "cta": "Book Your Stay",
     "exploreRooms": "Explore Rooms",
     "searchHeading": "Check availability for your dates",
-    "browseRooms": "Or browse all rooms"
+    "browseRooms": "Or browse all rooms",
+    "imageAlt": "{property} in daylight",
+    "perksLabel": "Why book with us directly",
+    "perkNoFees": "No booking fees",
+    "perkPayment": "Pay by card or UPI",
+    "perkDirect": "Talk to the property, not a call centre"
   },
   "home": {
     "featuredRoomsTitle": "Our Rooms & Suites",
@@ -31,12 +36,20 @@
     "testimonialsLabel": "Guest reviews",
     "testimonialPrevious": "Previous review",
     "testimonialNext": "Next review",
-    "testimonialRating": "Rated {rating} out of 5"
+    "testimonialRating": "Rated {rating} out of 5",
+    "viewAllRooms": "View All Rooms",
+    "amenityRestaurant": "Restaurant",
+    "amenityNatureWalks": "Nature Walks",
+    "amenityParking": "Free Parking",
+    "amenityWifi": "Free Wi-Fi",
+    "amenityPool": "Swimming Pool",
+    "comingSoon": "Coming Soon"
   },
   "rooms": {
     "title": "Rooms & Suites",
     "subtitle": "Choose your perfect stay",
     "perNight": "per night",
+    "perNightPlusGst": "per night + GST",
     "maxGuests": "up to {count} guests",
     "bookRoom": "Book This Room",
     "viewDetails": "Photos and full details",

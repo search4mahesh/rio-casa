@@ -3,7 +3,7 @@
 import Link from "next/link";
 import Image from "next/image";
 import { useTranslations } from "next-intl";
-import { ArrowRight, ChevronDown } from "lucide-react";
+import { ArrowRight, Check, ChevronDown } from "lucide-react";
 import { PROPERTY } from "@/lib/property";
 import StaySearchForm from "@/components/booking/StaySearchForm";
 
@@ -29,16 +29,21 @@ export default function Hero({ minCheckIn }: { minCheckIn: string }) {
 
   return (
     <section className="relative min-h-screen flex items-center justify-center overflow-hidden">
-      {/* Background */}
+      {/* Background. Daylight rather than the night shot this used to be: a
+          guest deciding between this page and an OTA listing of the same rooms
+          wants to see the building, the grounds and the light, and a night
+          exterior shows none of them. The scrim is a step darker than the
+          night photo needed, because a daylit sky behind white text is what
+          sets the contrast floor now. */}
       <Image
-        src="/images/hero/hero-night.jpg"
-        alt={`${PROPERTY.billingName} at night`}
+        src="/images/hero/exterior-front.jpg"
+        alt={t("imageAlt", { property: PROPERTY.name })}
         fill
         priority
         className="object-cover object-center"
         sizes="100vw"
       />
-      <div className="absolute inset-0 bg-gradient-to-b from-black/50 via-black/45 to-black/75" />
+      <div className="absolute inset-0 bg-gradient-to-b from-black/60 via-black/55 to-black/75" />
 
       {/* Content */}
       <div className="relative z-10 text-center px-4 max-w-3xl mx-auto w-full py-24 animate-fade-in">
@@ -54,7 +59,7 @@ export default function Hero({ minCheckIn }: { minCheckIn: string }) {
           {t("tagline")}
         </p>
 
-        <p className="font-sans text-sm text-earth-white/70 mb-8 opacity-0 animate-slide-up [animation-delay:320ms] [animation-fill-mode:forwards]">
+        <p className="font-sans text-sm text-earth-white/90 mb-8 opacity-0 animate-slide-up [animation-delay:320ms] [animation-fill-mode:forwards]">
           {t("subTagline", { city: PROPERTY.city })}
         </p>
 
@@ -69,9 +74,26 @@ export default function Hero({ minCheckIn }: { minCheckIn: string }) {
             className="bg-earth-white rounded-sm shadow-xl p-5 text-left"
           />
 
+          {/* Why this page rather than the OTA tab beside it. Only claims that
+              are true of every booking made here: the website adds no fee,
+              Razorpay takes cards and UPI, and the phone goes to the property.
+              A perk that stops being true comes off this list, not just out of
+              the fine print. */}
+          <ul
+            aria-label={t("perksLabel")}
+            className="mt-4 flex flex-wrap justify-center gap-x-6 gap-y-2 font-sans text-sm text-earth-white"
+          >
+            {(["perkNoFees", "perkPayment", "perkDirect"] as const).map((key) => (
+              <li key={key} className="inline-flex items-center gap-1.5">
+                <Check size={15} aria-hidden="true" className="text-accent-200 shrink-0" />
+                {t(key)}
+              </li>
+            ))}
+          </ul>
+
           <Link
             href="/rooms"
-            className="inline-flex items-center gap-1.5 mt-5 font-sans text-sm text-earth-white/80 underline underline-offset-4 hover:text-earth-white transition-colors"
+            className="inline-flex items-center gap-1.5 mt-5 font-sans text-sm text-earth-white/90 underline underline-offset-4 hover:text-earth-white transition-colors"
           >
             {t("browseRooms")}
             <ArrowRight size={14} />

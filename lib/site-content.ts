@@ -162,10 +162,18 @@ function readTimeOf(paragraphs: string[]): string {
   return `${Math.max(1, Math.round(words / 200))} min read`;
 }
 
-/** Gallery images, grouped-friendly: ordered by category then explicit order. */
+/**
+ * Gallery images in their curated order.
+ *
+ * `sortOrder` alone, not category first: sorting by category put "amenities"
+ * ahead of everything alphabetically, so "All Photos" opened on balconies,
+ * staircases and corridors before a single room or view. The filter buttons
+ * narrow this list; they never needed it grouped. `id` breaks ties so two rows
+ * sharing a sortOrder cannot swap places between renders.
+ */
 export async function getGalleryImages(): Promise<SiteGalleryImage[]> {
   const rows = await prisma.galleryImage.findMany({
-    orderBy: [{ category: "asc" }, { sortOrder: "asc" }],
+    orderBy: [{ sortOrder: "asc" }, { id: "asc" }],
   });
 
   return rows.map((g) => ({

@@ -142,7 +142,7 @@ export default function BookingWizard({
   initialCheckOut?: string;
 }) {
   const t = useTranslations("booking");
-  // "perNight" lives in the rooms namespace, not booking.
+  // "perNightPlusGst" lives in the rooms namespace, not booking.
   const tRooms = useTranslations("rooms");
   const router = useRouter();
   const prefix = `/${locale}`;
@@ -855,7 +855,7 @@ export default function BookingWizard({
                         <p className="font-serif text-xl text-primary">
                           ₹{cat.pricePerNight.toLocaleString("en-IN")}
                         </p>
-                        <p className="font-sans text-xs text-earth-text/70">{tRooms("perNight")}</p>
+                        <p className="font-sans text-xs text-earth-text/70">{tRooms("perNightPlusGst")}</p>
                       </div>
                     </div>
                   </div>

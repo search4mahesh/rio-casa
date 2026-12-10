@@ -197,18 +197,24 @@ export default function GalleryGrid({ images }: { images: GalleryItem[] }) {
           ))}
         </div>
 
-        {/* Masonry grid. Each tile is a `<button>`, not a `<div onClick>`: the old
-            markup could not be reached by Tab, opened for no key, and was
-            announced as a photograph with no hint that it did anything. */}
-        <div className="columns-2 md:columns-3 lg:columns-4 gap-3 space-y-3">
-          {filtered.map((img, idx) => (
+        {/* A row-major grid, not CSS `columns`. Columns fill top to bottom, so
+            the top row of a four-column masonry showed photos 1, 7, 13 and 19
+            — no `sortOrder` could decide what a visitor saw first, and Tab ran
+            down each column while the eye read across. A grid puts the curated
+            first four in the first row, in the order the lightbox's arrows
+            step through.
+
+            Each tile is a `<button>`, not a `<div onClick>`: the old markup
+            could not be reached by Tab, opened for no key, and was announced
+            as a photograph with no hint that it did anything. */}
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
+          {filtered.map((img) => (
             <button
               key={img.id}
               type="button"
               onClick={() => openLightbox(img.id)}
               aria-label={t("viewPhoto", { alt: img.alt })}
-              className="relative break-inside-avoid overflow-hidden rounded-sm cursor-pointer group block w-full"
-              style={{ height: idx % 5 === 0 ? "260px" : idx % 3 === 0 ? "200px" : "170px" }}
+              className="relative aspect-[4/3] overflow-hidden rounded-sm cursor-pointer group block w-full"
             >
               <Image
                 src={img.src}
