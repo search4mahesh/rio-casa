@@ -618,7 +618,7 @@ export async function withSerializableRetry<T>(run: () => Promise<T>, attempts =
 // two: the walk-in route priced off `room.baseRate` with no rate plan, no
 // weekend markup and no extra bed, while the website used the rate plan for all
 // three. They agreed only because no rate plan existed — the first one a
-// manager created from /admin/setup would have made walk-ins quietly cheaper
+// manager created from /admin/rates would have made walk-ins quietly cheaper
 // than the same room booked online.
 //
 // Split in two because the promo claim sits between the halves: the discount a

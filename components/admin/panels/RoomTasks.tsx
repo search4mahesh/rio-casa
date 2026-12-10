@@ -18,7 +18,25 @@ type Task = {
   room: { name: string; roomNumber?: string; floor?: number };
 };
 
-type Room = { id: string; name: string; roomNumber?: string };
+type Room = {
+  id: string;
+  name: string;
+  roomNumber?: string;
+  roomType?: string;
+  floor?: number;
+  roomStatus?: { housekeeping: string; occupancy: string } | null;
+};
+
+/** Housekeeping states that mean a room still needs someone's hands on it. */
+const TO_CLEAN = ["dirty", "cleaning"];
+
+/* Same vocabulary as the room board: amber is the one colour that asks for
+   action, and it is spent on "Dirty". */
+const NEEDS_ACTION = "bg-accent-100 text-accent-700 border border-accent-300";
+const NEUTRAL = "bg-gray-100 text-gray-600 border border-gray-200";
+
+/** 44px, the same floor the guest site holds its steppers to. */
+const TAP = "min-h-[44px] px-4 text-sm font-medium rounded-lg transition-colors disabled:opacity-50";
 
 const STATUS_CONFIG: Record<string, { label: string; color: string }> = {
   pending:     { label: "Pending",     color: "bg-yellow-100 text-yellow-700" },
@@ -84,6 +102,23 @@ export default function RoomTasksPanel() {
     setActionLoading(null);
   }
 
+  /**
+   * The housekeeper's own action: this room is done. Writes the room's state,
+   * not a task's — a room can be dirty with no task raised for it, which is
+   * the ordinary case after a check-out — and the route stamps who cleaned it.
+   */
+  async function markRoom(roomId: string, housekeeping: "cleaning" | "clean") {
+    setActionLoading(roomId + housekeeping);
+    const data = await apiJson("/api/admin/rooms/status", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ roomId, housekeeping }),
+    });
+    if (data.success) { showToast(housekeeping === "clean" ? "Marked clean" : "Started"); load(); }
+    else showToast(data.error ?? "Error");
+    setActionLoading(null);
+  }
+
   async function resolveMaintenanceFlag(id: string) {
     setActionLoading(id + "resolve");
     const data = await apiJson(`/api/admin/housekeeping/${id}`, {
@@ -104,14 +139,76 @@ export default function RoomTasksPanel() {
 
   const statusOrder = ["pending", "in_progress", "completed", "cancelled"];
 
+  // Dirty before in-progress, then floor order as the API returns it — the
+  // list is a walking route, and the rooms nobody has started come first.
+  const roomsToClean = rooms
+    .filter((r) => TO_CLEAN.includes(r.roomStatus?.housekeeping ?? ""))
+    .sort((a, b) => TO_CLEAN.indexOf(a.roomStatus!.housekeeping) - TO_CLEAN.indexOf(b.roomStatus!.housekeeping));
+
   return (
-    <div className="p-6">
-      <div className="flex items-center justify-between mb-6">
+    <div className="p-4 md:p-6">
+      {/* ── Rooms to clean: what a housekeeper opens this page for, on a phone ── */}
+      {!maintenanceMode && !loading && !loadError && (
+        <section aria-labelledby="rooms-to-clean" className="mb-8">
+          <h2 id="rooms-to-clean" className="text-lg font-semibold text-gray-900 mb-3">
+            Rooms to clean <span className="text-sm font-normal text-gray-500">{roomsToClean.length}</span>
+          </h2>
+          {roomsToClean.length === 0 ? (
+            <p className="text-sm text-gray-500">Every room is clean.</p>
+          ) : (
+            <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              {roomsToClean.map((room) => {
+                const hk = room.roomStatus!.housekeeping;
+                const occupied = ["occupied", "due_checkout"].includes(room.roomStatus!.occupancy);
+                const busy = actionLoading?.startsWith(room.id) ?? false;
+                return (
+                  <li key={room.id} className="bg-white rounded-xl border border-gray-200 p-4">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <div className="text-xl font-bold text-gray-900">
+                          {room.roomNumber ? `#${room.roomNumber}` : room.name}
+                        </div>
+                        <div className="text-xs text-gray-500 capitalize">
+                          {room.roomType}{room.floor != null ? ` · Floor ${room.floor}` : ""}
+                          {occupied ? " · Guest in room" : ""}
+                        </div>
+                      </div>
+                      <span className={`flex-shrink-0 px-2 py-0.5 rounded-full text-xs font-medium ${hk === "dirty" ? NEEDS_ACTION : NEUTRAL}`}>
+                        {hk === "dirty" ? "Dirty" : "Cleaning"}
+                      </span>
+                    </div>
+                    <div className="flex gap-2 mt-3">
+                      {hk === "dirty" && (
+                        <button
+                          onClick={() => markRoom(room.id, "cleaning")}
+                          disabled={busy}
+                          className={`${TAP} flex-1 border border-gray-300 text-gray-700 hover:bg-gray-50`}
+                        >
+                          Start
+                        </button>
+                      )}
+                      <button
+                        onClick={() => markRoom(room.id, "clean")}
+                        disabled={busy}
+                        className={`${TAP} flex-1 btn-admin`}
+                      >
+                        {actionLoading === room.id + "clean" ? "Saving…" : "Mark clean"}
+                      </button>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </section>
+      )}
+
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
         <div>
-          <h1 className="text-2xl font-semibold text-gray-900">Housekeeping</h1>
+          <h2 className="text-lg font-semibold text-gray-900">Tasks</h2>
           <p className="text-sm text-gray-500 mt-0.5">{tasks.length} task{tasks.length !== 1 ? "s" : ""}</p>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           {/* Maintenance Alerts toggle */}
           <button
             onClick={() => { setMaintenanceMode((m) => !m); setStatusFilter("all"); }}
@@ -187,7 +284,7 @@ export default function RoomTasksPanel() {
         </div>
       ) : maintenanceMode ? (
         /* ── Maintenance mode: flat table with Resolve button ── */
-        <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
+        <div className="bg-white rounded-xl border border-gray-200 overflow-x-auto">
           <table className="min-w-full text-sm">
             <thead>
               <tr className="border-b border-gray-100 bg-red-50">
@@ -252,7 +349,61 @@ export default function RoomTasksPanel() {
                 </span>
                 <span className="text-xs text-gray-400">{grouped[status].length}</span>
               </div>
-              <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
+              {/* Phone: one card per task, 44px buttons. A six-column table
+                  scrolls sideways at 390px with its actions off-screen. */}
+              <ul className="md:hidden space-y-3">
+                {grouped[status].map((task) => (
+                  <li key={task.id} className="bg-white rounded-xl border border-gray-200 p-4">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <div className="font-semibold text-gray-900">
+                          {task.room.roomNumber ? `#${task.room.roomNumber}` : task.room.name}
+                          <span className="font-normal text-gray-600"> · {TASK_LABEL[task.taskType] ?? task.taskType}</span>
+                        </div>
+                        <div className="text-xs text-gray-500">
+                          {task.assignedTo || "Unassigned"}
+                          {task.room.floor != null ? ` · Floor ${task.room.floor}` : ""}
+                        </div>
+                        {task.notes && <p className="text-sm text-gray-600 mt-1">{task.notes}</p>}
+                      </div>
+                      {task.maintenanceFlag && (
+                        <span className="flex-shrink-0 px-1.5 py-0.5 bg-red-100 text-red-600 text-xs rounded">Maintenance</span>
+                      )}
+                    </div>
+                    {!["completed", "cancelled"].includes(task.status) && (
+                      <div className="flex gap-2 mt-3">
+                        {task.status === "pending" && (
+                          <button
+                            onClick={() => updateStatus(task.id, "in_progress")}
+                            disabled={actionLoading === task.id + "in_progress"}
+                            className={`${TAP} flex-1 btn-admin`}
+                          >
+                            Start
+                          </button>
+                        )}
+                        {task.status === "in_progress" && (
+                          <button
+                            onClick={() => updateStatus(task.id, "completed")}
+                            disabled={actionLoading === task.id + "completed"}
+                            className={`${TAP} flex-1 btn-admin`}
+                          >
+                            Done
+                          </button>
+                        )}
+                        <button
+                          onClick={() => updateStatus(task.id, "cancelled")}
+                          disabled={actionLoading === task.id + "cancelled"}
+                          className={`${TAP} border border-gray-300 text-gray-600 hover:bg-gray-50`}
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    )}
+                  </li>
+                ))}
+              </ul>
+
+              <div className="hidden md:block bg-white rounded-xl border border-gray-200 overflow-hidden">
                 <table className="min-w-full text-sm">
                   <thead>
                     <tr className="border-b border-gray-100 bg-gray-50">

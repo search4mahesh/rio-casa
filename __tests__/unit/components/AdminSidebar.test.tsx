@@ -44,7 +44,8 @@ describe("AdminSidebar — housekeeping role", () => {
 
   it("hides manager+ items", () => {
     render(<AdminSidebar staff={staff("housekeeping")} />);
-    expect(screen.queryByText("Setup")).toBeNull();
+    expect(screen.queryByText("Settings")).toBeNull();
+    expect(screen.queryByText("Rates & Channels")).toBeNull();
   });
 });
 
@@ -59,18 +60,22 @@ describe("AdminSidebar — frontdesk role", () => {
     expect(screen.getAllByText("Money").length).toBeGreaterThan(0);
   });
 
-  it("hides the manager-only Setup hub", () => {
+  it("hides the three manager-only hubs", () => {
     render(<AdminSidebar staff={staff("frontdesk")} />);
-    expect(screen.queryByText("Setup")).toBeNull();
+    expect(screen.queryByText("Rates & Channels")).toBeNull();
+    expect(screen.queryByText("Reviews & Messages")).toBeNull();
+    expect(screen.queryByText("Settings")).toBeNull();
   });
 });
 
 describe("AdminSidebar — manager role", () => {
   beforeEach(() => vi.clearAllMocks());
 
-  it("shows every hub including Setup", () => {
+  it("shows every hub including the three that were Setup", () => {
     render(<AdminSidebar staff={staff("manager")} />);
-    expect(screen.getAllByText("Setup").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Rates & Channels").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Reviews & Messages").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Settings").length).toBeGreaterThan(0);
     expect(screen.getAllByText("Money").length).toBeGreaterThan(0);
     expect(screen.getAllByText("Calendar").length).toBeGreaterThan(0);
   });
@@ -79,9 +84,12 @@ describe("AdminSidebar — manager role", () => {
 describe("AdminSidebar — owner role", () => {
   beforeEach(() => vi.clearAllMocks());
 
-  it("shows all seven items", () => {
+  it("shows all nine items", () => {
     render(<AdminSidebar staff={staff("owner")} />);
-    for (const label of ["Today", "Calendar", "Bookings", "Guests", "Housekeeping", "Money", "Setup"]) {
+    for (const label of [
+      "Today", "Calendar", "Bookings", "Guests", "Housekeeping", "Money",
+      "Rates & Channels", "Reviews & Messages", "Settings",
+    ]) {
       expect(screen.getAllByText(label).length).toBeGreaterThan(0);
     }
   });

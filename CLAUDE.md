@@ -967,7 +967,7 @@ is a different surface, not this one.
 the walk-in route priced off `room.baseRate` with no rate plan, no weekend
 markup and no extra bed, while the website used the rate plan for all three.
 They agreed only because no rate plan existed — the first one a manager created
-from `/admin/setup` would have made walk-ins quietly cheaper than the same room
+from `/admin/rates` would have made walk-ins quietly cheaper than the same room
 booked online, with no error anywhere.
 
 Split in two because the promo claim sits between the halves: the discount a
@@ -1011,7 +1011,7 @@ no approval step.
 OTA distribution. AioSell holds the connections to Booking.com, MakeMyTrip,
 Goibibo, Agoda, Airbnb and the rest; this application talks only to AioSell.
 **Inert until every `AIOSELL_*` variable is set** (`.env.example`), and
-Setup → Channel Manager says which one is missing. Go-live checklist and the
+Rates & Channels → Channel Manager says which one is missing. Go-live checklist and the
 decisions behind it: `CHANNEL-MANAGER-PLAN.md`.
 
 **Free rooms go out; bookings come in; prices do not move.** OTA rates are
@@ -1045,7 +1045,7 @@ rate.
   transient failure is a 5xx. It **fails shut** (503) without its credentials.
 - **No room is a `needs_attention` row in `channel_sync_log`**, surfaced by
   `lib/alerts.ts` in the dashboard banner (front desk included) and cleared on
-  Setup → Channel Manager. Deduplicated per OTA booking, because the daily
+  Rates & Channels → Channel Manager. Deduplicated per OTA booking, because the daily
   catch-up re-reads every reservation.
 - **Card data is never stored.** `loggableReservation` picks fields explicitly;
   nothing decrypts `creditCard`. Holding card numbers would make this a PCI

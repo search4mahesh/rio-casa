@@ -1,30 +1,18 @@
 import { redirect } from "next/navigation";
 import { requireStaffPage } from "@/lib/admin-page-auth";
-import { NAV, resolveTab, visibleTabs } from "@/lib/admin-nav";
+import { NAV, MOVED_TABS, resolveTab, visibleTabs } from "@/lib/admin-nav";
 import { adminHubMetadata } from "@/lib/admin-metadata";
 import HubTabs from "@/components/admin/HubTabs";
-import RatePlansPanel from "@/components/admin/panels/RatePlans";
-import PromosPanel from "@/components/admin/panels/Promos";
-import ReviewsPanel from "@/components/admin/panels/Reviews";
-import TestimonialsPanel from "@/components/admin/panels/Testimonials";
-import CommunicationsPanel from "@/components/admin/panels/Communications";
 import ShiftsPanel from "@/components/admin/panels/Shifts";
 import HotelSettingsPanel from "@/components/admin/panels/HotelSettings";
 import AuditTrailPanel from "@/components/admin/panels/AuditTrail";
-import ChannelManagerPanel from "@/components/admin/panels/ChannelManager";
 import { hotelDetailsForDisplay } from "@/lib/hotel-details";
 
 const HUB = NAV.find((n) => n.href === "/admin/setup")!;
 
 const PANELS: Record<string, React.ComponentType> = {
-  rates:        RatePlansPanel,
-  promos:       PromosPanel,
-  testimonials: TestimonialsPanel,
-  reviews:      ReviewsPanel,
-  messages:     CommunicationsPanel,
-  shifts:       ShiftsPanel,
-  audit:        AuditTrailPanel,
-  channel:      ChannelManagerPanel,
+  shifts: ShiftsPanel,
+  audit:  AuditTrailPanel,
 };
 
 // Titled from the active tab, not the hub: `?tab=reports` and
@@ -40,6 +28,11 @@ export default async function SetupPage({
 }) {
   const staff = await requireStaffPage();
 
+  // A tab that moved out when Setup was split — forward it rather than
+  // silently showing the first Settings tab in its place.
+  const moved = searchParams.tab ? MOVED_TABS[searchParams.tab] : undefined;
+  if (moved) redirect(moved);
+
   const tab = resolveTab(HUB, searchParams.tab, staff.role);
   if (!tab) redirect("/admin/dashboard");
 
@@ -51,9 +44,9 @@ export default async function SetupPage({
   return (
     <div>
       <HubTabs
-        title="Setup"
-        subtitle="Pricing, guest messaging and staff configuration"
-        basePath="/admin/setup"
+        title={HUB.label}
+        subtitle="Staff rosters, the property's details and the activity log"
+        basePath={HUB.href}
         tabs={visibleTabs(HUB, staff.role)}
         active={tab.slug}
       />

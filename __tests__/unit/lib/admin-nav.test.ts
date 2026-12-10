@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import {
   NAV,
   LEGACY_ROUTES,
+  MOVED_TABS,
   findHub,
   resolveTab,
   visibleTabs,
@@ -11,11 +12,12 @@ import { RANK, type Role } from "@/lib/rbac-utils";
 
 const MONEY = NAV.find((n) => n.href === "/admin/money") as NavItem;
 const SETUP = NAV.find((n) => n.href === "/admin/setup") as NavItem;
+const RATES = NAV.find((n) => n.href === "/admin/rates") as NavItem;
 const CALENDAR = NAV.find((n) => n.href === "/admin/calendar") as NavItem;
 
 describe("NAV structure", () => {
-  it("exposes exactly seven top-level items", () => {
-    expect(NAV).toHaveLength(7);
+  it("exposes exactly nine top-level items", () => {
+    expect(NAV).toHaveLength(9);
   });
 
   it("uses only valid roles", () => {
@@ -48,7 +50,9 @@ describe("NAV structure", () => {
 describe("findHub", () => {
   it("finds hub pages", () => {
     expect(findHub("/admin/money")?.label).toBe("Money");
-    expect(findHub("/admin/setup")?.label).toBe("Setup");
+    expect(findHub("/admin/setup")?.label).toBe("Settings");
+    expect(findHub("/admin/rates")?.label).toBe("Rates & Channels");
+    expect(findHub("/admin/content")?.label).toBe("Reviews & Messages");
   });
 
   it("returns undefined for non-hub pages", () => {
@@ -73,11 +77,10 @@ describe("visibleTabs — Money hub", () => {
   });
 });
 
-describe("visibleTabs — Setup hub", () => {
-  it("hides the owner-only Hotel & Staff tab from managers", () => {
+describe("visibleTabs — Settings hub", () => {
+  it("hides the owner-only Hotel & Staff and Activity Log tabs from managers", () => {
     const slugs = visibleTabs(SETUP, "manager").map((t) => t.slug);
-    expect(slugs).not.toContain("hotel");
-    expect(slugs).toContain("rates");
+    expect(slugs).toEqual(["shifts"]);
   });
 
   it("shows owners the Hotel & Staff tab", () => {
@@ -104,7 +107,7 @@ describe("resolveTab", () => {
   });
 
   it("returns undefined when the role may see no tab at all", () => {
-    expect(resolveTab(SETUP, "rates", "frontdesk")).toBeUndefined();
+    expect(resolveTab(RATES, "rates", "frontdesk")).toBeUndefined();
     expect(resolveTab(MONEY, "invoices", "housekeeping")).toBeUndefined();
   });
 });
@@ -132,6 +135,37 @@ describe("LEGACY_ROUTES", () => {
     for (const [from, to] of Object.entries(LEGACY_ROUTES)) {
       expect(to.split("?")[0]).not.toBe(from);
     }
+  });
+});
+
+describe("MOVED_TABS — Setup split into three hubs", () => {
+  it("forwards every moved slug to a hub that has that tab", () => {
+    for (const [slug, to] of Object.entries(MOVED_TABS)) {
+      const [path, query] = to.split("?");
+      const hub = NAV.find((n) => n.href === path);
+      expect(hub, `${slug} -> ${to} has no matching nav item`).toBeDefined();
+      expect(new URLSearchParams(query).get("tab")).toBe(slug);
+      expect(hub!.tabs?.some((t) => t.slug === slug)).toBe(true);
+    }
+  });
+
+  it("does not forward a tab Settings still has — that would loop", () => {
+    for (const slug of Object.keys(MOVED_TABS)) {
+      expect(SETUP.tabs?.some((t) => t.slug === slug)).toBe(false);
+    }
+  });
+
+  it("keeps every panel that was in Setup reachable, at the same role", () => {
+    const before: Record<string, string> = {
+      rates: "manager", promos: "manager", testimonials: "manager", reviews: "manager",
+      messages: "manager", shifts: "manager", channel: "manager", hotel: "owner", audit: "owner",
+    };
+    const now = new Map(
+      NAV.filter((n) => ["/admin/rates", "/admin/content", "/admin/setup"].includes(n.href))
+        .flatMap((n) => n.tabs ?? [])
+        .map((t) => [t.slug, t.minRole]),
+    );
+    expect(Object.fromEntries(now)).toEqual(before);
   });
 });
 

@@ -209,3 +209,14 @@ describe("dayAfter", () => {
     expect(dayAfter("2024-02-29")).toBe("2024-03-01");
   });
 });
+
+describe("propertyHour (B-98)", () => {
+  it("answers in IST whatever the server's zone", async () => {
+    const { propertyHour } = await import("@/lib/dates");
+    // 03:00 UTC is 08:30 IST — a UTC server used to call this 3 a.m.
+    expect(propertyHour(new Date("2026-12-10T03:00:00Z"))).toBe(8);
+    // 18:45 UTC is 00:15 IST the next day, not 18.
+    expect(propertyHour(new Date("2026-12-10T18:45:00Z"))).toBe(0);
+    expect(propertyHour(new Date("2026-12-10T12:00:00Z"))).toBe(17);
+  });
+});

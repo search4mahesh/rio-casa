@@ -95,7 +95,7 @@ export default function AlertsBanner({ alerts }: { alerts: OperationalAlerts }) 
           <ul className="space-y-1">
             {channelBookings.map((c) => (
               <li key={c.id} className="text-sm">
-                <Link href="/admin/setup?tab=channel" className="text-primary hover:underline">
+                <Link href="/admin/rates?tab=channel" className="text-primary hover:underline">
                   {c.channel} {c.otaBookingId}
                 </Link>
                 <span className="text-earth-text/70">

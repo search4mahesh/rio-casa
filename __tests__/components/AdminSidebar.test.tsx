@@ -28,7 +28,7 @@ const staff: AdminPayload = {
 };
 
 describe("AdminSidebar", () => {
-  it("renders the seven top-level nav items", () => {
+  it("renders the nine top-level nav items", () => {
     render(<AdminSidebar staff={staff} />);
     for (const label of [
       "Today",
@@ -37,7 +37,9 @@ describe("AdminSidebar", () => {
       "Guests",
       "Housekeeping",
       "Money",
-      "Setup",
+      "Rates & Channels",
+      "Reviews & Messages",
+      "Settings",
     ]) {
       expect(screen.getAllByText(label).length).toBeGreaterThan(0);
     }
@@ -45,7 +47,9 @@ describe("AdminSidebar", () => {
 
   it("does not render pages that moved inside a hub as top-level items", () => {
     render(<AdminSidebar staff={staff} />);
-    // These are now tabs within Money / Setup / Calendar, not sidebar entries.
+    // These are now tabs within a hub, not sidebar entries. ("Settings" was
+    // the old /admin/settings page; it is now the label of the hub at
+    // /admin/setup, so it is no longer in this list.)
     for (const label of [
       "Invoices",
       "Expenses",
@@ -54,7 +58,7 @@ describe("AdminSidebar", () => {
       "Night Audit",
       "Rate Plans",
       "Promo Codes",
-      "Settings",
+      "Setup",
       "Blocked Dates",
       "Front Desk",
     ]) {

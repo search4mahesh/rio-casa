@@ -91,22 +91,43 @@ export const NAV: NavItem[] = [
       { slug: "nightaudit", label: "Night Audit",    minRole: "manager" },
     ],
   },
+  // Setup used to be one hub of nine tabs covering four unrelated jobs —
+  // pricing, the public site's reviews, staff rosters and the audit trail — so
+  // finding the promo codes meant reading a row of tab labels every time. It is
+  // now three hubs grouped by job. Same panels, same roles; old
+  // `/admin/setup?tab=…` links are forwarded by `MOVED_TABS` below.
   {
-    icon: "cog",
-    label: "Setup",
-    href: "/admin/setup",
+    icon: "tag",
+    label: "Rates & Channels",
+    href: "/admin/rates",
     minRole: "manager",
     tabs: [
-      { slug: "rates",    label: "Rate Plans",     minRole: "manager" },
-      { slug: "promos",   label: "Promo Codes",    minRole: "manager" },
+      { slug: "rates",    label: "Rate Plans",      minRole: "manager" },
+      { slug: "promos",   label: "Promo Codes",     minRole: "manager" },
+      // AioSell — free rooms out to the OTAs, their bookings in. See lib/aiosell.ts.
+      { slug: "channel",  label: "Channel Manager", minRole: "manager" },
+    ],
+  },
+  {
+    icon: "chat",
+    label: "Reviews & Messages",
+    href: "/admin/content",
+    minRole: "manager",
+    tabs: [
       { slug: "testimonials", label: "Testimonials", minRole: "manager" },
       // OTA reviews (Google, Booking.com…) — a different model from the
       // testimonials above, which are quotes the property publishes itself.
-      { slug: "reviews",  label: "Reviews",        minRole: "manager" },
-      { slug: "messages", label: "Messages",       minRole: "manager" },
+      { slug: "reviews",  label: "Reviews",  minRole: "manager" },
+      { slug: "messages", label: "Messages", minRole: "manager" },
+    ],
+  },
+  {
+    icon: "cog",
+    label: "Settings",
+    href: "/admin/setup",
+    minRole: "manager",
+    tabs: [
       { slug: "shifts",   label: "Staff Schedule", minRole: "manager" },
-      // AioSell — free rooms out to the OTAs, their bookings in. See lib/aiosell.ts.
-      { slug: "channel",  label: "Channel Manager", minRole: "manager" },
       { slug: "hotel",    label: "Hotel & Staff",  minRole: "owner" },
       // Owner, not manager — and that is the whole point. Every other admin
       // surface tops out at `manager`, but a manager is inside the group this
@@ -176,10 +197,25 @@ export const LEGACY_ROUTES: Record<string, string> = {
   "/admin/reconciliation": "/admin/money?tab=reconcile",
   "/admin/reports":        "/admin/money?tab=reports",
   "/admin/night-audit":    "/admin/money?tab=nightaudit",
-  "/admin/rate-plans":     "/admin/setup?tab=rates",
-  "/admin/promos":         "/admin/setup?tab=promos",
-  "/admin/reviews":        "/admin/setup?tab=reviews",
-  "/admin/communications": "/admin/setup?tab=messages",
+  "/admin/rate-plans":     "/admin/rates?tab=rates",
+  "/admin/promos":         "/admin/rates?tab=promos",
+  "/admin/reviews":        "/admin/content?tab=reviews",
+  "/admin/communications": "/admin/content?tab=messages",
   "/admin/shifts":         "/admin/setup?tab=shifts",
   "/admin/settings":       "/admin/setup?tab=hotel",
+};
+
+/**
+ * Tabs that left `/admin/setup` when it was split, → where they live now.
+ * The Settings page forwards `?tab=<slug>` through this, so a bookmark, a link
+ * in an old email or a muscle-memory URL lands on the panel rather than on
+ * whichever Settings tab happens to be first.
+ */
+export const MOVED_TABS: Record<string, string> = {
+  rates:        "/admin/rates?tab=rates",
+  promos:       "/admin/rates?tab=promos",
+  channel:      "/admin/rates?tab=channel",
+  testimonials: "/admin/content?tab=testimonials",
+  reviews:      "/admin/content?tab=reviews",
+  messages:     "/admin/content?tab=messages",
 };

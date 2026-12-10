@@ -27,30 +27,46 @@ type Room = {
 
 type UpdateForm = { occupancy?: string; housekeeping?: string; notes?: string };
 
-const OCCUPANCY_CONFIG: Record<string, { label: string; color: string }> = {
-  vacant:       { label: "Vacant",        color: "bg-green-100 text-green-800 border-green-200" },
-  occupied:     { label: "Occupied",      color: "bg-red-100 text-red-800 border-red-200" },
-  due_checkout: { label: "Due Check-out", color: "bg-orange-100 text-orange-800 border-orange-200" },
-  due_checkin:  { label: "Due Check-in",  color: "bg-blue-100 text-blue-800 border-blue-200" },
-  out_of_order: { label: "Out of Order",  color: "bg-gray-100 text-gray-600 border-gray-200" },
+/*
+ * Colour carries two facts and no more.
+ *
+ * The card's fill says whether someone is in the room: green tint occupied,
+ * white vacant, grey out of order. Amber — one warm colour, nowhere else on the
+ * board — says somebody has to do something: an arrival, a departure, a dirty
+ * room. Everything that is simply fine is neutral.
+ *
+ * It used to give every status its own hue, so Occupied and Dirty were the same
+ * red and Vacant and Clean the same green: a room that was free *and* needed
+ * cleaning read as both "go" and "stop", and the rooms needing attention did not
+ * stand out from the rooms that were merely full.
+ */
+const NEEDS_ACTION = "bg-accent-100 text-accent-700 border-accent-300";
+const NEUTRAL = "bg-gray-100 text-gray-600 border-gray-200";
+
+const OCCUPANCY_CONFIG: Record<string, { label: string; badge: string; card: string }> = {
+  vacant:       { label: "Vacant",        badge: "bg-white text-gray-600 border-gray-300",     card: "bg-white border-gray-200" },
+  occupied:     { label: "Occupied",      badge: "bg-primary text-white border-primary",       card: "bg-primary-50 border-primary-200" },
+  due_checkout: { label: "Due Check-out", badge: NEEDS_ACTION,                                 card: "bg-primary-50 border-accent-300" },
+  due_checkin:  { label: "Due Check-in",  badge: NEEDS_ACTION,                                 card: "bg-white border-accent-300" },
+  out_of_order: { label: "Out of Order",  badge: NEUTRAL,                                      card: "bg-gray-100 border-gray-200" },
 };
 
-const HK_CONFIG: Record<string, { label: string; color: string }> = {
-  clean:        { label: "Clean",     color: "bg-emerald-100 text-emerald-700" },
-  dirty:        { label: "Dirty",     color: "bg-red-100 text-red-700" },
-  cleaning:     { label: "Cleaning",  color: "bg-yellow-100 text-yellow-700" },
-  inspected:    { label: "Inspected", color: "bg-indigo-100 text-indigo-700" },
-  out_of_order: { label: "OOO",       color: "bg-gray-100 text-gray-600" },
+const HK_CONFIG: Record<string, { label: string; badge: string }> = {
+  clean:        { label: "Clean",     badge: NEUTRAL },
+  dirty:        { label: "Dirty",     badge: NEEDS_ACTION },
+  cleaning:     { label: "Cleaning",  badge: NEUTRAL },
+  inspected:    { label: "Inspected", badge: NEUTRAL },
+  out_of_order: { label: "OOO",       badge: NEUTRAL },
 };
 
 function OccBadge({ status }: { status: string }) {
-  const cfg = OCCUPANCY_CONFIG[status] ?? { label: status, color: "bg-gray-100 text-gray-600 border-gray-200" };
-  return <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium border ${cfg.color}`}>{cfg.label}</span>;
+  const cfg = OCCUPANCY_CONFIG[status];
+  return <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium border ${cfg?.badge ?? NEUTRAL}`}>{cfg?.label ?? status}</span>;
 }
 
 function HkBadge({ status }: { status: string }) {
-  const cfg = HK_CONFIG[status] ?? { label: status, color: "bg-gray-100 text-gray-600" };
-  return <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${cfg.color}`}>{cfg.label}</span>;
+  const cfg = HK_CONFIG[status];
+  return <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium border ${cfg?.badge ?? NEUTRAL}`}>{cfg?.label ?? status}</span>;
 }
 
 /**
@@ -129,7 +145,19 @@ export default function RoomBoard({ canCheckIn }: { canCheckIn: boolean }) {
   return (
     <section>
       <div className="flex items-center justify-between mb-3">
-        <h2 className="font-medium text-gray-900">Rooms</h2>
+        <div>
+          <h2 className="font-medium text-gray-900">Rooms</h2>
+          <p className="text-xs text-gray-500 mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1">
+            <span className="inline-flex items-center gap-1.5">
+              <span aria-hidden="true" className="w-3 h-3 rounded-sm bg-primary-50 border border-primary-200" />
+              Guest in room
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span aria-hidden="true" className="w-3 h-3 rounded-sm bg-accent-100 border border-accent-300" />
+              Needs action
+            </span>
+          </p>
+        </div>
         <button
           onClick={load}
           className="flex items-center gap-1.5 px-2.5 py-1.5 text-xs text-gray-500 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors"
@@ -158,7 +186,9 @@ export default function RoomBoard({ canCheckIn }: { canCheckIn: boolean }) {
                   <div
                     key={room.id}
                     onClick={() => openPanel(room)}
-                    className="text-left p-3 bg-white rounded-xl border border-gray-200 hover:border-primary hover:shadow-sm transition-all cursor-pointer"
+                    className={`text-left p-3 rounded-xl border hover:border-primary hover:shadow-sm transition-all cursor-pointer ${
+                      (OCCUPANCY_CONFIG[occ] ?? OCCUPANCY_CONFIG.vacant).card
+                    }`}
                   >
                     <div className="flex items-start justify-between mb-2">
                       <span className="text-lg font-bold text-gray-800">
@@ -182,7 +212,7 @@ export default function RoomBoard({ canCheckIn }: { canCheckIn: boolean }) {
                       <button
                         onClick={(e) => { e.stopPropagation(); handleCheckin(checkinBookingId); }}
                         disabled={actionLoading === checkinBookingId}
-                        className="mt-2 w-full py-1.5 text-xs font-medium bg-green-600 hover:bg-green-700 disabled:opacity-60 text-white rounded-lg transition-colors"
+                        className="mt-2 w-full py-1.5 btn-admin text-xs"
                       >
                         {actionLoading === checkinBookingId ? "…" : "Check In"}
                       </button>
@@ -191,7 +221,7 @@ export default function RoomBoard({ canCheckIn }: { canCheckIn: boolean }) {
                       <button
                         onClick={(e) => { e.stopPropagation(); handleCheckout(bk.id); }}
                         disabled={actionLoading === bk.id}
-                        className="mt-2 w-full py-1.5 text-xs font-medium bg-red-600 hover:bg-red-700 disabled:opacity-60 text-white rounded-lg transition-colors"
+                        className="mt-2 w-full py-1.5 text-xs font-medium bg-white border border-primary text-primary hover:bg-primary-50 disabled:opacity-60 rounded-lg transition-colors"
                       >
                         {actionLoading === bk.id ? "…" : "Check Out"}
                       </button>
@@ -233,7 +263,7 @@ export default function RoomBoard({ canCheckIn }: { canCheckIn: boolean }) {
                         checked={form.occupancy === val}
                         onChange={() => setForm((f) => ({ ...f, occupancy: val }))}
                         className="accent-primary" />
-                      <span className={`text-xs px-2 py-0.5 rounded-full border ${cfg.color}`}>{cfg.label}</span>
+                      <span className={`text-xs px-2 py-0.5 rounded-full border ${cfg.badge}`}>{cfg.label}</span>
                     </label>
                   ))}
                 </div>
@@ -248,7 +278,7 @@ export default function RoomBoard({ canCheckIn }: { canCheckIn: boolean }) {
                         checked={form.housekeeping === val}
                         onChange={() => setForm((f) => ({ ...f, housekeeping: val }))}
                         className="accent-primary" />
-                      <span className={`text-xs px-2 py-0.5 rounded-full ${cfg.color}`}>{cfg.label}</span>
+                      <span className={`text-xs px-2 py-0.5 rounded-full border ${cfg.badge}`}>{cfg.label}</span>
                     </label>
                   ))}
                 </div>

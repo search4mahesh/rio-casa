@@ -134,6 +134,8 @@ async function main() {
     { path: "/admin/night-audit", group: "admin page", auth: true },
     { path: "/admin/housekeeping", group: "admin page", auth: true },
     { path: "/admin/setup", group: "admin page", auth: true },
+    { path: "/admin/rates", group: "admin page", auth: true },
+    { path: "/admin/content", group: "admin page", auth: true },
 
     { path: "/api/admin/calendar", group: "admin api", auth: true },
     { path: "/api/admin/night-audit/summary", group: "admin api", auth: true },

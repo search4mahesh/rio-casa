@@ -54,7 +54,7 @@ later; nothing here assumes it never will.
    username/password.
 2. **Agree a webhook username/password** with AioSell, and give them the
    webhook address: `https://<domain>/api/channel/aiosell` (shown on
-   Setup → Channel Manager).
+   Rates & Channels → Channel Manager).
 3. **Check the credentials and map room types.** With the four credential
    variables in `.env`, `npx tsx scripts/verify-aiosell.ts` calls AioSell's
    property-details endpoint and prints their `room_id`s, then reads the
@@ -68,7 +68,7 @@ later; nothing here assumes it never will.
    Migrations in `CLAUDE.md`).
 6. **Delete `EZEE_API_URL` / `EZEE_API_KEY`** from the Vercel project. Nothing
    reads them any more.
-7. **Deploy, then press "Send all free rooms now"** on Setup → Channel
+7. **Deploy, then press "Send all free rooms now"** on Rates & Channels → Channel
    Manager. It should report Connected and log a successful push.
 8. **Test with a real OTA booking** on a date nobody wants, then cancel it on
    the OTA. Both should appear under Recent activity, and the booking should

@@ -27,6 +27,8 @@ export const PAGE_MIN_ROLE: Record<string, Role> = {
   // `resolveTab` in lib/admin-nav.ts.
   "/admin/money":         "frontdesk",
   "/admin/setup":         "manager",
+  "/admin/rates":         "manager",
+  "/admin/content":       "manager",
 
   "/admin/dashboard":     "housekeeping",
   "/admin/housekeeping":  "housekeeping",

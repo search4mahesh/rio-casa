@@ -2,11 +2,35 @@ import Link from "next/link";
 import { requireStaffPage } from "@/lib/admin-page-auth";
 import { hasMinRole } from "@/lib/rbac-utils";
 import { prisma } from "@/lib/prisma";
-import { today, addDays, startOfMonth, addMonths } from "@/lib/dates";
+import { today, addDays, startOfMonth, addMonths, propertyHour, PROPERTY_TIME_ZONE } from "@/lib/dates";
+import { amountToCollect } from "@/lib/booking-balance";
 import RoomBoard from "@/components/admin/RoomBoard";
 import AlertsBanner from "@/components/admin/AlertsBanner";
 import { getOperationalAlerts } from "@/lib/alerts";
 import { adminMetadata } from "@/lib/admin-metadata";
+
+/** What every movement row needs: who, which room, and what is still owed. */
+const movementSelect = {
+  id: true,
+  guestName: true,
+  status: true,
+  adults: true,
+  nights: true,
+  roomId: true,
+  totalAmount: true,
+  paymentStatus: true,
+  source: true,
+  payAtHotel: true,
+  room: { select: { name: true, roomNumber: true } },
+  payments: { where: { status: "completed" }, select: { amount: true } },
+} as const;
+
+/** Housekeeping states a guest can be shown into. */
+const READY = new Set(["clean", "inspected"]);
+
+function paidSoFar(payments: { amount: unknown }[]): number {
+  return payments.reduce((sum, p) => sum + Number(p.amount), 0);
+}
 
 async function getTodayData() {
   // Calendar days against DATE columns — see lib/dates.ts. Local-midnight
@@ -17,21 +41,7 @@ async function getTodayData() {
   const monthStart = startOfMonth(todayStart);
   const nextMonthStart = addMonths(monthStart, 1);
 
-  const [
-    todayCheckins,
-    todayCheckouts,
-    checkedInCount,
-    totalRooms,
-    monthRevenue,
-    arrivals,
-    departures,
-  ] = await Promise.all([
-    prisma.booking.count({
-      where: { checkIn: { gte: todayStart, lt: todayEnd }, status: { in: ["confirmed", "checked_in"] } },
-    }),
-    prisma.booking.count({
-      where: { checkOut: { gte: todayStart, lt: todayEnd }, status: { in: ["checked_in", "checked_out"] } },
-    }),
+  const [checkedInCount, totalRooms, monthStays, arrivals, departures, roomStatuses] = await Promise.all([
     // Occupancy is who is in-house *tonight*, so the stay has to span today.
     // Counting every `checked_in` row regardless of date reported 89% on a day
     // with two guests, because stays from months ago were never checked out.
@@ -45,37 +55,67 @@ async function getTodayData() {
     prisma.room.count({ where: { isActive: true } }),
     // Revenue for stays *during* this month. Keying off createdAt reported ₹0
     // on the 1st of every month and disagreed with the reconciliation screen.
-    prisma.booking.aggregate({
+    // Read as rows rather than a `_sum` so the same set splits into what is
+    // already in hand and what the desk still has to take.
+    prisma.booking.findMany({
       where: {
         checkIn: { lt: nextMonthStart },
         checkOut: { gt: monthStart },
         status: { notIn: ["cancelled", "no_show"] },
       },
-      _sum: { totalAmount: true },
+      select: {
+        totalAmount: true,
+        paymentStatus: true,
+        source: true,
+        payAtHotel: true,
+        payments: { where: { status: "completed" }, select: { amount: true } },
+      },
     }),
     // Arriving today
     prisma.booking.findMany({
       where: { checkIn: { gte: todayStart, lt: todayEnd }, status: { in: ["confirmed", "checked_in"] } },
-      include: { room: { select: { name: true, roomNumber: true } } },
+      select: movementSelect,
       orderBy: { checkIn: "asc" },
     }),
     // Departing today
     prisma.booking.findMany({
       where: { checkOut: { gte: todayStart, lt: todayEnd }, status: { in: ["checked_in", "checked_out"] } },
-      include: { room: { select: { name: true, roomNumber: true } } },
+      select: movementSelect,
       orderBy: { checkOut: "asc" },
     }),
+    // Every room's housekeeping state — ~29 rows, read once rather than as a
+    // relation select on each list (see Performance testing in CLAUDE.md).
+    prisma.roomStatus.findMany({ select: { roomId: true, housekeeping: true } }),
   ]);
 
+  const housekeeping = new Map(roomStatuses.map((r) => [r.roomId, r.housekeeping]));
+  const toRow = (b: (typeof arrivals)[number]): Movement => ({
+    id: b.id,
+    guestName: b.guestName,
+    status: b.status,
+    adults: b.adults,
+    nights: b.nights,
+    room: b.room,
+    // A room with no status row has never been touched by housekeeping, which
+    // the board already renders as clean.
+    housekeeping: housekeeping.get(b.roomId) ?? "clean",
+    toCollect: amountToCollect({ ...b, paidSoFar: paidSoFar(b.payments) }),
+  });
+
+  const monthBooked = monthStays.reduce((sum, b) => sum + b.totalAmount, 0);
+  const monthOutstanding = monthStays.reduce(
+    (sum, b) => sum + amountToCollect({ ...b, paidSoFar: paidSoFar(b.payments) }),
+    0,
+  );
+
   return {
-    todayCheckins,
-    todayCheckouts,
     occupancyPct: totalRooms > 0 ? Math.round((checkedInCount / totalRooms) * 100) : 0,
     checkedInCount,
     totalRooms,
-    monthRevenueAmt: Number(monthRevenue._sum.totalAmount ?? 0),
-    arrivals,
-    departures,
+    monthBooked,
+    monthOutstanding,
+    arrivals: arrivals.map(toRow),
+    departures: departures.map(toRow),
   };
 }
 
@@ -85,30 +125,49 @@ function fmtCurrency(n: number) {
   return `₹${n.toFixed(0)}`;
 }
 
-const STATUS_COLOR: Record<string, string> = {
-  confirmed:   "bg-blue-100 text-blue-700",
-  checked_in:  "bg-green-100 text-green-700",
-  checked_out: "bg-gray-100 text-gray-600",
-  cancelled:   "bg-red-100 text-red-600",
-  no_show:     "bg-orange-100 text-orange-700",
+const rupees = (n: number) => `₹${n.toLocaleString("en-IN", { maximumFractionDigits: 0 })}`;
+
+type Movement = {
+  id: string;
+  guestName: string;
+  status: string;
+  adults: number;
+  nights: number;
+  room: { name: string; roomNumber: string | null };
+  housekeeping: string;
+  toCollect: number;
 };
 
-/** Arrivals / departures list — the two things that actually happen today. */
+/* Same two-tone vocabulary as the room board: amber means somebody has to act,
+   everything else is neutral. The old list gave each booking status its own
+   hue, so "confirmed" and "checked in" competed for attention with nothing to
+   say about what the desk should do next. */
+const ACTION = "bg-accent-100 text-accent-700 border border-accent-300";
+const QUIET = "bg-gray-100 text-gray-600 border border-gray-200";
+
+function Chip({ action, children }: { action?: boolean; children: React.ReactNode }) {
+  return (
+    <span className={`flex-shrink-0 px-2 py-0.5 rounded-full text-xs font-medium whitespace-nowrap ${action ? ACTION : QUIET}`}>
+      {children}
+    </span>
+  );
+}
+
+/**
+ * Arrivals / departures — the two things that actually happen today, each
+ * row saying what the desk has to do about it: is the room ready, and is
+ * there money to take.
+ */
 function MovementList({
   title,
   empty,
   bookings,
+  kind,
 }: {
   title: string;
   empty: string;
-  bookings: {
-    id: string;
-    guestName: string;
-    status: string;
-    adults: number;
-    nights: number;
-    room: { name: string; roomNumber: string | null };
-  }[];
+  bookings: Movement[];
+  kind: "arrival" | "departure";
 }) {
   return (
     <div className="bg-white rounded-xl border border-gray-200 p-5">
@@ -119,25 +178,45 @@ function MovementList({
       {bookings.length === 0 ? (
         <p className="text-sm text-gray-400">{empty}</p>
       ) : (
-        <div className="divide-y divide-gray-100">
-          {bookings.map((b) => (
-            <Link
-              key={b.id}
-              href={`/admin/bookings/${b.id}`}
-              className="flex items-center justify-between py-2.5 hover:bg-gray-50 -mx-1 px-1 rounded-lg transition-colors"
-            >
-              <div className="min-w-0">
-                <div className="text-sm font-medium text-gray-900 truncate">{b.guestName}</div>
-                <div className="text-xs text-gray-500 truncate">
-                  {b.room.roomNumber ? `#${b.room.roomNumber} ` : ""}{b.room.name} · {b.adults} adult{b.adults !== 1 ? "s" : ""} · {b.nights}N
-                </div>
-              </div>
-              <span className={`ml-3 flex-shrink-0 px-2 py-0.5 rounded-full text-xs font-medium capitalize ${STATUS_COLOR[b.status] ?? "bg-gray-100 text-gray-600"}`}>
-                {b.status.replace(/_/g, " ")}
-              </span>
-            </Link>
-          ))}
-        </div>
+        <ul className="divide-y divide-gray-100">
+          {bookings.map((b) => {
+            const done = kind === "arrival" ? b.status === "checked_in" : b.status === "checked_out";
+            const roomReady = READY.has(b.housekeeping);
+            return (
+              <li key={b.id}>
+                <Link
+                  href={`/admin/bookings/${b.id}`}
+                  className="flex items-center justify-between gap-3 py-2.5 hover:bg-gray-50 -mx-1 px-1 rounded-lg transition-colors"
+                >
+                  <div className="min-w-0">
+                    <div className="text-sm font-medium text-gray-900 truncate">{b.guestName}</div>
+                    <div className="text-xs text-gray-500 truncate">
+                      {b.room.roomNumber ? `#${b.room.roomNumber} ` : ""}{b.room.name} · {b.adults} adult{b.adults !== 1 ? "s" : ""} · {b.nights}N
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap justify-end gap-1.5">
+                    {done ? (
+                      <Chip>{kind === "arrival" ? "Checked in" : "Checked out"}</Chip>
+                    ) : (
+                      <>
+                        {kind === "arrival" && (
+                          <Chip action={!roomReady}>
+                            {roomReady ? "Room ready" : `Room ${b.housekeeping.replace(/_/g, " ")}`}
+                          </Chip>
+                        )}
+                        {b.toCollect > 0 ? (
+                          <Chip action>Collect {rupees(b.toCollect)}</Chip>
+                        ) : (
+                          <Chip>Paid</Chip>
+                        )}
+                      </>
+                    )}
+                  </div>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
       )}
     </div>
   );
@@ -160,17 +239,34 @@ export default async function TodayPage() {
   // a manager's call, so front desk does not fetch them at all.
   const alerts = await getOperationalAlerts(isManager);
 
-  const hour = new Date().getHours();
+  // The property's clock, not the server's — Vercel runs UTC (B-98).
+  const hour = propertyHour();
   const greeting = hour < 12 ? "morning" : hour < 17 ? "afternoon" : "evening";
 
+  const arrivalsPending = data.arrivals.filter((b) => b.status !== "checked_in");
+  const roomsNotReady = arrivalsPending.filter((b) => !READY.has(b.housekeeping)).length;
+  const departuresPending = data.departures.filter((b) => b.status !== "checked_out");
+
   // Revenue is a manager-and-above concern; everyone else sees three tiles.
-  const stats = [
-    { label: "Arriving today",  value: data.todayCheckins,           color: "bg-green-50 border-green-200",   valueColor: "text-green-700" },
-    { label: "Departing today", value: data.todayCheckouts,          color: "bg-blue-50 border-blue-200",     valueColor: "text-blue-700" },
-    { label: "Occupancy",       value: `${data.occupancyPct}%`,      color: "bg-amber-50 border-amber-200",   valueColor: "text-amber-700",
-      sub: `${data.checkedInCount} / ${data.totalRooms} rooms` },
+  // Neutral tiles: the number is the point, and the one colour on this screen
+  // is kept for what needs doing (amber, as on the room board).
+  const stats: { label: string; value: string | number; sub?: string; action?: boolean }[] = [
+    {
+      label: "Still to arrive today",
+      value: arrivalsPending.length,
+      sub: roomsNotReady > 0 ? `${roomsNotReady} room${roomsNotReady !== 1 ? "s" : ""} not ready` : undefined,
+      action: roomsNotReady > 0,
+    },
+    { label: "Still to leave today", value: departuresPending.length },
+    { label: "Occupancy", value: `${data.occupancyPct}%`, sub: `${data.checkedInCount} / ${data.totalRooms} rooms` },
     ...(isManager
-      ? [{ label: "Revenue this month", value: fmtCurrency(data.monthRevenueAmt), color: "bg-purple-50 border-purple-200", valueColor: "text-purple-700" }]
+      ? [{
+          label: "Stays this month",
+          value: fmtCurrency(data.monthBooked),
+          sub: data.monthOutstanding > 0
+            ? `${fmtCurrency(data.monthBooked - data.monthOutstanding)} in hand · ${fmtCurrency(data.monthOutstanding)} to collect`
+            : "All collected",
+        }]
       : []),
   ];
 
@@ -181,7 +277,9 @@ export default async function TodayPage() {
           Good {greeting}, {staff.name.split(" ")[0]}
         </h1>
         <p className="text-sm text-gray-500 mt-0.5">
-          {new Date().toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long", year: "numeric" })}
+          {new Date().toLocaleDateString("en-IN", {
+            weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: PROPERTY_TIME_ZONE,
+          })}
         </p>
       </div>
 
@@ -189,10 +287,12 @@ export default async function TodayPage() {
 
       <div className={`grid grid-cols-2 gap-4 mb-6 ${isManager ? "lg:grid-cols-4" : "lg:grid-cols-3"}`}>
         {stats.map((s) => (
-          <div key={s.label} className={`rounded-xl border p-4 ${s.color}`}>
-            <div className={`text-2xl font-bold ${s.valueColor}`}>{s.value}</div>
-            {s.sub && <div className="text-xs text-gray-500 mt-0.5">{s.sub}</div>}
-            <div className="text-xs text-gray-600 mt-1">{s.label}</div>
+          <div key={s.label} className="rounded-xl border border-gray-200 bg-white p-4">
+            <div className="text-xs text-gray-500">{s.label}</div>
+            <div className="text-2xl font-semibold text-gray-900 mt-1">{s.value}</div>
+            {s.sub && (
+              <div className={`text-xs mt-0.5 ${s.action ? "text-accent-700 font-medium" : "text-gray-500"}`}>{s.sub}</div>
+            )}
           </div>
         ))}
       </div>
@@ -203,11 +303,13 @@ export default async function TodayPage() {
             title="Arrivals"
             empty="No arrivals today"
             bookings={data.arrivals}
+            kind="arrival"
           />
           <MovementList
             title="Departures"
             empty="No departures today"
             bookings={data.departures}
+            kind="departure"
           />
         </div>
       )}

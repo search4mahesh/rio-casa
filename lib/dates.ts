@@ -42,6 +42,21 @@ export function propertyDayString(instant: Date = new Date()): string {
 }
 
 /**
+ * The hour (0–23) at the property. For anything that says "morning" or
+ * "evening" to staff: `new Date().getHours()` answers in the server's zone,
+ * which on Vercel greeted the desk with "Good morning" until 17:30 IST (B-98).
+ */
+export function propertyHour(instant: Date = new Date()): number {
+  return Number(
+    new Intl.DateTimeFormat("en-GB", {
+      timeZone: PROPERTY_TIME_ZONE,
+      hour: "numeric",
+      hourCycle: "h23",
+    }).format(instant),
+  );
+}
+
+/**
  * Turn a "YYYY-MM-DD" string into the value a `DATE` column holds for that day.
  * Throws on malformed input rather than silently yielding `Invalid Date`, which
  * would otherwise reach Prisma and fail far from the cause.

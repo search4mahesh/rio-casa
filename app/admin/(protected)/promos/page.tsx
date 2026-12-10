@@ -2,5 +2,5 @@ import { redirect } from "next/navigation";
 
 // Moved into a hub page — kept so existing bookmarks keep working.
 export default function Page() {
-  redirect("/admin/setup?tab=promos");
+  redirect("/admin/rates?tab=promos");
 }
