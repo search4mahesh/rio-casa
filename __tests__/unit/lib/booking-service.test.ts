@@ -28,6 +28,7 @@ vi.mock("@/lib/prisma", () => ({
 
 import { applyGst, checkAvailability, getAvailableRooms, quoteStay } from "@/lib/booking-service";
 import { prisma } from "@/lib/prisma";
+import { today as todayDate, addDays } from "@/lib/dates";
 
 const mockPrisma = prisma as unknown as {
   blockedDate: { findFirst: ReturnType<typeof vi.fn>; findMany: ReturnType<typeof vi.fn> };
@@ -36,17 +37,13 @@ const mockPrisma = prisma as unknown as {
   ratePlan: { findFirst: ReturnType<typeof vi.fn> };
 };
 
-const today = new Date();
-today.setHours(0, 0, 0, 0);
-
-const tomorrow = new Date(today);
-tomorrow.setDate(tomorrow.getDate() + 1);
-
-const dayAfter = new Date(today);
-dayAfter.setDate(dayAfter.getDate() + 2);
-
-const nextWeek = new Date(today);
-nextWeek.setDate(nextWeek.getDate() + 7);
+// Property-day values, as the DATE columns hold them. These were built from
+// local midnight, which in IST is 18:30 UTC on the previous day — so whether
+// "tomorrow" read as tomorrow or today depended on the clock the suite ran at.
+const today = todayDate();
+const tomorrow = addDays(today, 1);
+const dayAfter = addDays(today, 2);
+const nextWeek = addDays(today, 7);
 
 describe("checkAvailability", () => {
   beforeEach(() => {
@@ -71,8 +68,7 @@ describe("checkAvailability", () => {
   });
 
   it("returns unavailable when checkIn is in the past", async () => {
-    const yesterday = new Date(today);
-    yesterday.setDate(yesterday.getDate() - 1);
+    const yesterday = addDays(today, -1);
     const result = await checkAvailability("room_1", yesterday, tomorrow);
     expect(result.available).toBe(false);
   });
