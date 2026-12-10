@@ -67,9 +67,21 @@ export type OperationalAlerts = {
 async function refundsDue(): Promise<RefundDue[]> {
   const rows = await prisma.booking.findMany({
     where: {
-      status: { in: ["cancelled", "no_show"] },
       razorpayPaymentId: { not: null },
-      OR: [{ refundAmount: null }, { refundAmount: 0 }],
+      AND: [
+        { OR: [{ refundAmount: null }, { refundAmount: 0 }] },
+        {
+          OR: [
+            { status: "cancelled" },
+            // A no-show is only owed money back when the payment landed after
+            // the stay was released. Settlement stamps the payment id on such
+            // a booking but never marks it paid; a guest who prepaid and did
+            // not turn up is `paid`, and that money is the no-show policy's
+            // to decide, not a refund the banner should demand.
+            { status: "no_show", paymentStatus: { not: "paid" } },
+          ],
+        },
+      ],
     },
     select: {
       id: true, bookingNumber: true, guestName: true, guestPhone: true,

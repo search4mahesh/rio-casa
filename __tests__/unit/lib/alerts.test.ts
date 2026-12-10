@@ -36,11 +36,28 @@ describe("what counts as a refund still owed", () => {
       .map((c) => c[0].where)
       .find((w) => w.razorpayPaymentId);
 
-    expect(where.status).toEqual({ in: ["cancelled", "no_show"] });
     expect(where.razorpayPaymentId).toEqual({ not: null });
     // `refundAmount` being set is what marks one handled — there is no
     // "refunded" payment status to check instead.
-    expect(where.OR).toEqual([{ refundAmount: null }, { refundAmount: 0 }]);
+    expect(where.AND).toContainEqual({ OR: [{ refundAmount: null }, { refundAmount: 0 }] });
+  });
+
+  // A guest who prepaid and did not turn up is `paid`. That money is the
+  // no-show policy's to decide; flagging it told staff to refund every
+  // prepaid no-show. Only a payment that landed after the stay was released —
+  // which settlement stamps on the booking without marking it paid — is owed.
+  it("counts a no-show only when its payment arrived too late to confirm it", async () => {
+    await getOperationalAlerts(true);
+    const where = mockFindMany.mock.calls
+      .map((c) => c[0].where)
+      .find((w) => w.razorpayPaymentId);
+
+    expect(where.AND).toContainEqual({
+      OR: [
+        { status: "cancelled" },
+        { status: "no_show", paymentStatus: { not: "paid" } },
+      ],
+    });
   });
 
   it("reports the amount and the payment id, so it can be found in Razorpay", async () => {
