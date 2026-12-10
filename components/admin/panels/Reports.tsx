@@ -14,7 +14,7 @@ type Report = {
   activeRoomCount: number;
   kpi: {
     occupancyRate: number; adr: number; revpar: number;
-    totalRevenue: number; totalBookings: number; totalGuests: number;
+    totalRevenue: number; gstCollected: number; totalBookings: number; totalGuests: number;
     avgLOS: number; occupiedNights: number; totalAvailableNights: number;
   };
   monthlySeries: { month: string; revenue: number; bookings: number; occupied: number; occupancyPct: number }[];
@@ -87,17 +87,18 @@ function exportCSV(report: Report) {
   rows.push(`"Occupancy Rate","${report.kpi.occupancyRate}%"`);
   rows.push(`"ADR","₹${report.kpi.adr}"`);
   rows.push(`"RevPAR","₹${report.kpi.revpar}"`);
-  rows.push(`"Revenue Earned","₹${report.kpi.totalRevenue}"`);
+  rows.push(`"Revenue Earned (excl. GST)","₹${report.kpi.totalRevenue}"`);
+  rows.push(`"GST Collected","₹${report.kpi.gstCollected}"`);
   rows.push(`"Total Bookings","${report.kpi.totalBookings}"`);
   rows.push(`"Total Guests","${report.kpi.totalGuests}"`);
   rows.push(`"Avg Length of Stay","${report.kpi.avgLOS} nights"`);
   rows.push("");
-  rows.push(`"Month","Revenue","Bookings","Occupied Nights","Occupancy %"`);
+  rows.push(`"Month","Revenue (excl. GST)","Bookings","Occupied Nights","Occupancy %"`);
   for (const m of report.monthlySeries) {
     rows.push(`"${m.month}","${m.revenue}","${m.bookings}","${m.occupied}","${m.occupancyPct.toFixed(1)}"`);
   }
   rows.push("");
-  rows.push(`"Source","Bookings","Revenue","Share %"`);
+  rows.push(`"Source","Bookings","Revenue (excl. GST)","Share %"`);
   for (const s of report.sourceBreakdown) {
     rows.push(`"${s.source}","${s.bookings}","${s.revenue}","${s.pct.toFixed(1)}"`);
   }
@@ -199,7 +200,9 @@ export default function ReportsPanel() {
           <p className="text-xs text-gray-400 mb-4">
             Revenue here is <span className="font-medium text-gray-500">earned</span> —
             every confirmed stay, spread per night across the dates it occupies,
-            whether or not it has been paid yet. See{" "}
+            whether or not it has been paid yet — and{" "}
+            <span className="font-medium text-gray-500">excludes GST</span>,
+            which is collected for the government. See{" "}
             <span className="font-medium text-gray-500">Reconciliation</span> for
             what has actually been received this month.
           </p>
@@ -208,7 +211,7 @@ export default function ReportsPanel() {
             <KPICard label="Occupancy Rate" value={`${report.kpi.occupancyRate}%`} sub={`${report.kpi.occupiedNights} / ${report.kpi.totalAvailableNights} nights`} accent="border-primary" />
             <KPICard label="ADR" value={fmtINR(report.kpi.adr)} sub="Avg Daily Rate" accent="border-amber-300" />
             <KPICard label="RevPAR" value={fmtINR(report.kpi.revpar)} sub="Revenue per available room" accent="border-blue-300" />
-            <KPICard label="Revenue Earned" value={fmtINR(report.kpi.totalRevenue)} sub={`${report.daysInRange} days · per night, incl. unpaid`} accent="border-green-300" />
+            <KPICard label="Revenue Earned" value={fmtINR(report.kpi.totalRevenue)} sub={`excl. ${fmtINR(report.kpi.gstCollected)} GST · incl. unpaid`} accent="border-green-300" />
             <KPICard label="Total Bookings" value={String(report.kpi.totalBookings)} sub={`${report.kpi.totalGuests} guests`} />
             <KPICard label="Avg Length of Stay" value={`${report.kpi.avgLOS} N`} sub="per booking" />
             <KPICard label="Active Rooms" value={String(report.activeRoomCount)} />

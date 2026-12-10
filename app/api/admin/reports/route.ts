@@ -46,13 +46,14 @@ export async function GET(req: NextRequest) {
     },
     select: {
       id: true, checkIn: true, checkOut: true, nights: true,
-      totalAmount: true, source: true, adults: true, children: true,
+      totalAmount: true, cgstAmount: true, sgstAmount: true, source: true, adults: true, children: true,
       room: { select: { roomType: true } },
     },
   });
 
   let occupiedNights = 0;
   let totalRevenue = 0;
+  let totalGst = 0;
   let totalGuests = 0;
 
   // Source breakdown
@@ -92,6 +93,12 @@ export async function GET(req: NextRequest) {
   //
   // A range covering whole months is unaffected — nothing is clipped, so every
   // stay contributes its full amount exactly as before.
+  //
+  // Revenue is net of GST (B-99). `totalAmount` includes CGST + SGST, which is
+  // collected on the government's behalf; counting it inflated Revenue, ADR
+  // and RevPAR by the slab rate (12–18%). The tax is reported separately as
+  // `gstCollected`. Reconciliation is the place for gross — it reports money
+  // received, and the guest paid the tax too.
   for (const b of bookings) {
     const inDate = b.checkIn > from ? b.checkIn : from;
     const outDate = b.checkOut < toExclusive ? b.checkOut : toExclusive;
@@ -101,11 +108,13 @@ export async function GET(req: NextRequest) {
     // Derived from the dates rather than the stored `nights` column, which is
     // maintained separately and can drift.
     const stayNights = Math.max(1, daysBetween(b.checkIn, b.checkOut));
-    const perNight = Number(b.totalAmount) / stayNights;
+    const gst = (b.cgstAmount ?? 0) + (b.sgstAmount ?? 0);
+    const perNight = (Number(b.totalAmount) - gst) / stayNights;
     const revenueInWindow = perNight * overlapNights;
 
     occupiedNights += overlapNights;
     totalRevenue += revenueInWindow;
+    totalGst += (gst / stayNights) * overlapNights;
     totalGuests += b.adults + b.children;
 
     const src = b.source || "website";
@@ -190,6 +199,7 @@ export async function GET(req: NextRequest) {
         adr: Math.round(adr),
         revpar: Math.round(revpar),
         totalRevenue: Math.round(totalRevenue),
+        gstCollected: Math.round(totalGst),
         totalBookings,
         totalGuests,
         avgLOS: Math.round(avgLOS * 10) / 10,

@@ -29,10 +29,15 @@ function makeReq(params?: Record<string, string>) {
   return req;
 }
 
-function booking(opts: { checkIn: string; checkOut: string; nights: number; amount: number; source?: string; roomType?: string; adults?: number; children?: number }) {
+function booking(opts: { checkIn: string; checkOut: string; nights: number; amount: number; gst?: number; source?: string; roomType?: string; adults?: number; children?: number }) {
+  // `amount` is the gross total the guest pays; `gst` is split evenly into
+  // CGST + SGST the way applyGst writes it.
+  const half = (opts.gst ?? 0) / 2;
   return {
     id: "bk", checkIn: new Date(opts.checkIn), checkOut: new Date(opts.checkOut),
     nights: opts.nights, totalAmount: opts.amount,
+    cgstAmount: opts.gst === undefined ? null : half,
+    sgstAmount: opts.gst === undefined ? null : half,
     source: opts.source ?? "website",
     adults: opts.adults ?? 2, children: opts.children ?? 0,
     room: { roomType: opts.roomType ?? "deluxe" },
@@ -94,6 +99,46 @@ describe("GET /api/admin/reports", () => {
     const res = await GET(makeReq({ from: "2026-06-01", to: "2026-06-30" }));
     const body = await res.json();
     expect(body.data.kpi.adr).toBe(5000); // 15000 / 3
+  });
+
+  // B-99: total_amount includes CGST + SGST. Tax collected for the
+  // government is not revenue, so it must not inflate Revenue, ADR or RevPAR.
+  it("reports revenue net of GST and the tax separately", async () => {
+    mockBookingFindMany.mockResolvedValueOnce([
+      // ₹5,000 a night for 3 nights at 12% → ₹15,000 + ₹1,800 GST
+      booking({ checkIn: "2026-06-10", checkOut: "2026-06-13", nights: 3, amount: 16800, gst: 1800 }),
+    ]);
+    const res = await GET(makeReq({ from: "2026-06-01", to: "2026-06-30" }));
+    const { kpi, monthlySeries, sourceBreakdown, roomTypeBreakdown } = (await res.json()).data;
+    expect(kpi.totalRevenue).toBe(15000);
+    expect(kpi.gstCollected).toBe(1800);
+    expect(kpi.adr).toBe(5000);
+    expect(kpi.revpar).toBe(Math.round(15000 / 270));
+    expect(monthlySeries.find((m: { month: string }) => m.month === "2026-06").revenue).toBe(15000);
+    expect(sourceBreakdown[0].revenue).toBe(15000);
+    expect(roomTypeBreakdown[0].revenue).toBe(15000);
+  });
+
+  it("clips GST to the window the same way it clips revenue", async () => {
+    // 28 Jun → 2 Jul: 3 of its 4 nights fall inside a June report.
+    mockBookingFindMany.mockResolvedValueOnce([
+      booking({ checkIn: "2026-06-28", checkOut: "2026-07-02", nights: 4, amount: 22400, gst: 2400 }),
+    ]);
+    const res = await GET(makeReq({ from: "2026-06-01", to: "2026-06-30" }));
+    const { kpi } = (await res.json()).data;
+    expect(kpi.occupiedNights).toBe(3);
+    expect(kpi.totalRevenue).toBe(15000); // 20000 net / 4 × 3
+    expect(kpi.gstCollected).toBe(1800);  // 2400 / 4 × 3
+  });
+
+  it("treats a booking with no GST columns (legacy rows) as all revenue", async () => {
+    mockBookingFindMany.mockResolvedValueOnce([
+      booking({ checkIn: "2026-06-10", checkOut: "2026-06-12", nights: 2, amount: 10000 }),
+    ]);
+    const res = await GET(makeReq({ from: "2026-06-01", to: "2026-06-30" }));
+    const { kpi } = (await res.json()).data;
+    expect(kpi.totalRevenue).toBe(10000);
+    expect(kpi.gstCollected).toBe(0);
   });
 
   it("breaks down bookings by source", async () => {
