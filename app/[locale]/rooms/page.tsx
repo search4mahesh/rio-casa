@@ -56,6 +56,17 @@ export default async function RoomsPage({
       ? `/booking?room=${slug}&checkIn=${toDayString(stay.checkIn)}&checkOut=${toDayString(stay.checkOut)}`
       : `/booking?room=${slug}`;
 
+  /**
+   * The room's own page, with the same dates, so it can give the same answer
+   * the card just did (it resolves through `catalogueAvailability` too). The
+   * catalogue used to link nowhere but the wizard, leaving the photographs,
+   * highlights and `someRoomsAmenities` reachable only from the home page (B-96).
+   */
+  const detailHref = (slug: string) =>
+    stay.kind === "stay"
+      ? `/rooms/${slug}?checkIn=${toDayString(stay.checkIn)}&checkOut=${toDayString(stay.checkOut)}`
+      : `/rooms/${slug}`;
+
   return (
     <div className="py-16 bg-earth-bg min-h-screen">
       <div className="container-resort">
@@ -124,8 +135,15 @@ export default async function RoomsPage({
                 soldOut ? "opacity-75" : ""
               }`}
             >
-              {/* Image */}
-              <div className="relative h-56 overflow-hidden group">
+              {/* Image — a second way into the room's page for a pointer, kept
+                  out of the tab order and the accessibility tree so a keyboard
+                  or screen-reader user meets the link once, below. */}
+              <Link
+                href={detailHref(room.slug)}
+                tabIndex={-1}
+                aria-hidden="true"
+                className="relative block h-56 overflow-hidden group"
+              >
                 <Image
                   src={room.marketing.heroImage}
                   alt={room.marketing.heroAlt}
@@ -151,7 +169,7 @@ export default async function RoomsPage({
                     {t("notAvailable")}
                   </span>
                 )}
-              </div>
+              </Link>
 
               <div className="p-6 flex flex-col flex-1">
                 <div className="flex items-start justify-between mb-2">
@@ -167,13 +185,23 @@ export default async function RoomsPage({
                   {room.description}
                 </p>
 
-                <div className="flex flex-wrap gap-2 mb-5">
+                <div className="flex flex-wrap gap-2 mb-4">
                   {room.amenities.map((amenity) => (
                     <span key={amenity} className="font-sans text-xs bg-primary/5 text-primary px-2.5 py-1 rounded-full">
                       {amenity}
                     </span>
                   ))}
                 </div>
+
+                {/* The room name is in the accessible name so the cards do not
+                    read as a list of identical "Photos and full details" links. */}
+                <Link
+                  href={detailHref(room.slug)}
+                  aria-label={t("viewDetailsFor", { room: room.name })}
+                  className="font-sans text-sm text-primary underline underline-offset-4 hover:text-accent self-start mb-5"
+                >
+                  {t("viewDetails")}
+                </Link>
 
                 {/* Scarcity only when it is real — "1 room left" on every card
                     reads as a sales tactic and stops being read. Same rule as

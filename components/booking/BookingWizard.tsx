@@ -7,7 +7,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { addDays, format, differenceInCalendarDays } from "date-fns";
-import { Calendar, Users, User, CreditCard, QrCode, Check, BedDouble } from "lucide-react";
+import { Calendar, Users, User, CreditCard, Smartphone, Check, BedDouble } from "lucide-react";
 import Image from "next/image";
 import { Field } from "@/components/ui/Field";
 import { isDayString } from "@/lib/dates";
@@ -1195,7 +1195,7 @@ export default function BookingWizard({
                 <CreditCard size={18} className="text-primary shrink-0" />
                 <div>
                   <p className="font-sans font-medium text-sm">{t("payWithRazorpay")}</p>
-                  <p className="font-sans text-xs text-earth-text/70">Visa, Mastercard, RuPay, UPI, Net Banking</p>
+                  <p className="font-sans text-xs text-earth-text/70">{t("payWithRazorpayHint")}</p>
                 </div>
               </button>
               <button
@@ -1203,10 +1203,13 @@ export default function BookingWizard({
                 onClick={() => setPaymentMethod("upi")}
                 className={`w-full text-left border rounded-sm p-4 flex items-center gap-3 transition-colors ${paymentMethod === "upi" ? "border-primary bg-primary-50" : "border-primary-200"}`}
               >
-                <QrCode size={18} className="text-primary shrink-0" />
+                <Smartphone size={18} className="text-primary shrink-0" />
                 <div>
+                  {/* No QR here, and none on the screen this leads to: it is a
+                      `upi:` deep link, because that screen is reached on the
+                      phone that would have to do the scanning (B-81). */}
                   <p className="font-sans font-medium text-sm">{t("payWithUPI")}</p>
-                  <p className="font-sans text-xs text-earth-text/70">Scan QR with any UPI app (GPay, PhonePe, Paytm)</p>
+                  <p className="font-sans text-xs text-earth-text/70">{t("payWithUPIHint")}</p>
                 </div>
               </button>
             </div>

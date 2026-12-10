@@ -10,7 +10,7 @@ import { dateOnly, daysBetween, isDayString, today } from "@/lib/dates";
  */
 export type Stay =
   | { kind: "none" }
-  | { kind: "error"; message: "invalidRange" | "pastCheckIn" }
+  | { kind: "error"; message: "missingDate" | "invalidDate" | "invalidRange" | "pastCheckIn" }
   | { kind: "stay"; checkIn: Date; checkOut: Date; nights: number };
 
 /**
@@ -29,8 +29,13 @@ export type Stay =
 export function readStay(raw: { checkIn?: string; checkOut?: string }): Stay {
   const { checkIn, checkOut } = raw;
   if (!checkIn && !checkOut) return { kind: "none" };
-  if (!checkIn || !checkOut || !isDayString(checkIn) || !isDayString(checkOut)) {
-    return { kind: "error", message: "invalidRange" };
+  if (!checkIn || !checkOut) return { kind: "error", message: "missingDate" };
+  // Kept apart from a reversed range (B-97): `checkIn=2026-02-30&checkOut=
+  // 2026-03-02` used to say "Check-out must be after check-in", sending the
+  // guest to fix the field that was right while the one that was wrong sat
+  // blank — a date input cannot display a day that does not exist.
+  if (!isDayString(checkIn) || !isDayString(checkOut)) {
+    return { kind: "error", message: "invalidDate" };
   }
 
   const from = dateOnly(checkIn);

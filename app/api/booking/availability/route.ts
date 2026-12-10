@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { checkAvailability, getAvailableRooms } from "@/lib/booking-service";
 import { ok, fail } from "@/lib/api-response";
+import { dateOnly, isDayString } from "@/lib/dates";
 
 export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
@@ -12,12 +13,15 @@ export async function GET(req: NextRequest) {
     return fail("checkIn and checkOut are required", 400);
   }
 
-  const checkInDate = new Date(checkIn);
-  const checkOutDate = new Date(checkOut);
-
-  if (isNaN(checkInDate.getTime()) || isNaN(checkOutDate.getTime())) {
-    return fail("Invalid date format", 400);
+  // `isDayString`, not `new Date()`: the constructor rolls 30 February over to
+  // 2 March, so an impossible date used to answer 200 with availability for a
+  // different stay than the one asked about (B-90). Same rule as every other
+  // date read from a query string — see "Query params" in CLAUDE.md.
+  if (!isDayString(checkIn) || !isDayString(checkOut)) {
+    return fail("Invalid date format — use YYYY-MM-DD", 400);
   }
+  const checkInDate = dateOnly(checkIn);
+  const checkOutDate = dateOnly(checkOut);
   if (checkInDate >= checkOutDate) {
     return fail("checkOut must be after checkIn", 400);
   }

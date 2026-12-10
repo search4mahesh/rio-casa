@@ -6,6 +6,7 @@ import {
   recalcGuestTotals,
   releasePromoClaimByCode,
   resolveSelection,
+  resolveSingleRoom,
   announceInventoryChange,
 } from "@/lib/booking-service";
 import { prisma } from "@/lib/prisma";
@@ -14,8 +15,8 @@ import { checkRateLimit, clientIp, tooManyRequests } from "@/lib/rate-limit";
 
 // POST /api/booking/create
 //
-// Two shapes, one path. `roomId` is the single-room form the room detail page
-// still posts; `rooms` is a party spread across several — `{ standard: 2,
+// Two shapes, one path. `roomId` is the single-room form (no page posts it any
+// more, but it is a public endpoint); `rooms` is a party spread across several — `{ standard: 2,
 // family: 1 }`. Both end up in `createGroupBooking`, so a family of five and a
 // couple are priced, locked and committed by the same code.
 //
@@ -84,7 +85,15 @@ export async function POST(req: NextRequest) {
     }
     roomRequests = resolved.rooms;
   } else {
-    roomRequests = [{ roomId: roomId! }];
+    // Same capacity rule as the `rooms` branch above (B-89), and the bed
+    // follows the headcount here too rather than being left off.
+    const single = await resolveSingleRoom(roomId!, guests);
+    if (!single.ok) {
+      return single.reason === "not_found"
+        ? fail("That room is not available. Please choose again.", 404)
+        : fail(`That room sleeps ${single.capacity}, not ${guests}. Please add a room.`, 400);
+    }
+    roomRequests = [single.request];
   }
 
   const result = await createGroupBooking({

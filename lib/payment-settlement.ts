@@ -30,8 +30,6 @@ import { Resend } from "resend";
 import { escapeHtml, escapeHtmlWithBreaks } from "@/lib/html-email";
 import { PROPERTY } from "@/lib/property";
 
-const resend = new Resend(process.env.RESEND_API_KEY);
-
 /**
  * What the guest is told when their money arrived but the booking could not be
  * confirmed. The wizard shows its own "do not pay again" copy on any non-2xx,
@@ -534,6 +532,11 @@ async function sendConfirmationEmail(
   source: SettlementSource
 ): Promise<void> {
   if (!process.env.RESEND_API_KEY) return;
+  // Constructed here, behind the check above, not at module load: the SDK
+  // throws "Missing API key" from its constructor, and `next build` imports
+  // this module while collecting page data — so a module-level client failed
+  // the build on any machine without the key (B-79).
+  const resend = new Resend(process.env.RESEND_API_KEY);
 
   try {
     // Re-read for the confirmation email, which needs the room and guest fields.

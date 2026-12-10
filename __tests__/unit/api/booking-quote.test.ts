@@ -11,14 +11,16 @@ import { NextRequest } from "next/server";
 // The route prices through `priceRooms`, which reads the rooms with `findMany`
 // — a party takes several, and asking for them one at a time would be a pool
 // connection each.
-const { mockRoomFindMany, mockRatePlanFindFirst } = vi.hoisted(() => ({
+const { mockRoomFindMany, mockRoomFindUnique, mockRatePlanFindFirst } = vi.hoisted(() => ({
   mockRoomFindMany: vi.fn(),
+  // `resolveSingleRoom` reads the one named room for its capacity (B-89).
+  mockRoomFindUnique: vi.fn(),
   mockRatePlanFindFirst: vi.fn(),
 }));
 
 vi.mock("@/lib/prisma", () => ({
   prisma: {
-    room: { findMany: mockRoomFindMany },
+    room: { findMany: mockRoomFindMany, findUnique: mockRoomFindUnique },
     ratePlan: { findFirst: mockRatePlanFindFirst },
   },
 }));
@@ -40,6 +42,7 @@ const room = {
   name: "Deluxe Room",
   roomType: "deluxe",
   pricePerNight: 5000,
+  maxGuests: 2,
   isActive: true,
   extraBed: true,
   // The room's own tariff, used when no rate plan covers the stay. Selecting a
@@ -49,6 +52,7 @@ const room = {
 
 beforeEach(() => {
   mockRoomFindMany.mockReset().mockResolvedValue([room]);
+  mockRoomFindUnique.mockReset().mockResolvedValue(room);
   mockRatePlanFindFirst.mockReset().mockResolvedValue(null);
 });
 
@@ -128,7 +132,7 @@ describe("GET /api/booking/quote", () => {
   });
 
   it("returns 404 for an unknown room", async () => {
-    mockRoomFindMany.mockResolvedValueOnce([]);
+    mockRoomFindUnique.mockResolvedValueOnce(null);
     const res = await GET(get({ roomId: "nope", checkIn: "2026-08-17", checkOut: "2026-08-19" }));
     expect(res.status).toBe(404);
   });
@@ -136,8 +140,30 @@ describe("GET /api/booking/quote", () => {
   it("returns 404 for a deactivated room", async () => {
     // `priceRooms` filters on isActive in the query, so a deactivated room simply
     // is not returned.
-    mockRoomFindMany.mockResolvedValueOnce([]);
+    mockRoomFindUnique.mockResolvedValueOnce({ ...room, isActive: false });
     const res = await GET(get({ roomId: "r1", checkIn: "2026-08-17", checkOut: "2026-08-19" }));
     expect(res.status).toBe(404);
+  });
+
+  // B-89: the `roomId` form skipped the capacity check the `rooms` form makes,
+  // so a two-bed room was quoted for 40 with `capacity: null`.
+  it("refuses a party the one room cannot sleep", async () => {
+    const res = await GET(
+      get({ roomId: "r1", checkIn: "2026-08-17", checkOut: "2026-08-18", guests: "40" })
+    );
+    expect(res.status).toBe(400);
+    expect(mockRoomFindMany).not.toHaveBeenCalled();
+  });
+
+  it("adds the extra bed the headcount needs and reports the capacity", async () => {
+    // Sleeps 2, +1 with the rollaway: a party of 3 needs it, unasked.
+    const res = await GET(
+      get({ roomId: "r1", checkIn: "2026-08-17", checkOut: "2026-08-18", guests: "3" })
+    );
+    expect(res.status).toBe(200);
+    const { data } = await res.json();
+    expect(data.capacity).toBe(3);
+    expect(data.extraBeds).toBe(1);
+    expect(data.subtotal).toBe(5000 + 1200);
   });
 });

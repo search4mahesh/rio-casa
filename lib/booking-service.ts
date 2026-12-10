@@ -15,6 +15,7 @@ import { fetchOrderPaymentState } from "@/lib/razorpay";
 import { Prisma } from "@/lib/generated/prisma/client";
 import {
   allocate,
+  roomSleeps,
   toCategories,
   type Allocation,
   type RoomSelection,
@@ -1113,6 +1114,36 @@ export async function resolveSelection(
     });
   }
   return { rooms, allocation };
+}
+
+/**
+ * The `roomId` form of `resolveSelection`: one named room, with the bed
+ * decided by the headcount and the party checked against what the room sleeps.
+ *
+ * `/api/booking/create` and `/api/booking/quote` both accept a bare `roomId`,
+ * and that branch used to skip the capacity check the `rooms` branch makes —
+ * so a Standard Room was quotable, and bookable, for a party of 40 with no
+ * extra bed (B-89). One function for both routes so they cannot disagree about
+ * what a room sleeps; availability is still `createGroupBooking`'s decision.
+ */
+export async function resolveSingleRoom(
+  roomId: string,
+  guests: number
+): Promise<
+  | { ok: true; request: GroupRoomRequest; capacity: number }
+  | { ok: false; reason: "not_found" }
+  | { ok: false; reason: "too_small"; capacity: number }
+> {
+  const room = await prisma.room.findUnique({
+    where: { id: roomId },
+    select: { isActive: true, maxGuests: true, extraBed: true },
+  });
+  if (!room || !room.isActive) return { ok: false, reason: "not_found" };
+
+  const capacity = roomSleeps(room);
+  if (guests > capacity) return { ok: false, reason: "too_small", capacity };
+  // Same rule as `allocate`: a bed only to cover heads the base beds do not.
+  return { ok: true, request: { roomId, extraBed: guests > room.maxGuests }, capacity };
 }
 
 /** Round to paise. Money summed from shares must land on the group total exactly. */

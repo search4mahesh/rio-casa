@@ -33,6 +33,7 @@ export default async function BookingConfirmationPage({
         select: {
           bookingNumber: true,
           guestName: true,
+          guestEmail: true,
           checkIn: true,
           checkOut: true,
           nights: true,
@@ -160,7 +161,13 @@ export default async function BookingConfirmationPage({
           <>
             <CheckCircle size={56} className="text-primary mx-auto mb-4" />
             <h1 className="section-heading mb-4">{t("success")}</h1>
-            <p className="font-sans text-earth-text/70 mb-8">{t("confirmationSent")}</p>
+            {/* Says the email is being sent, not that it arrived: this page is a
+                separate request from the settlement that sends it and cannot
+                know the outcome. It used to promise delivery, which with a
+                rejected Resend key every guest was told and none received (B-94). */}
+            <p className="font-sans text-earth-text/70 mb-8">
+              {t("confirmationSent", { email: booking.guestEmail })}
+            </p>
           </>
         )}
 

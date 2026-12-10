@@ -1,13 +1,25 @@
 import Razorpay from "razorpay";
 import crypto from "crypto";
 
-export const razorpay = new Razorpay({
-  key_id: process.env.RAZORPAY_KEY_ID!,
-  key_secret: process.env.RAZORPAY_KEY_SECRET!,
-});
+/**
+ * Built on first use, never at module load (B-79). The SDK constructor throws
+ * when `key_id` is unset, and `next build` imports every route while
+ * collecting page data — so a module-level client failed the whole build on
+ * any machine without payment credentials. Same reasoning as `secret()` in
+ * `lib/admin-auth.ts`: a missing key is a problem for the request that needs
+ * it, not for the build.
+ */
+let client: Razorpay | null = null;
+function razorpay(): Razorpay {
+  client ??= new Razorpay({
+    key_id: process.env.RAZORPAY_KEY_ID!,
+    key_secret: process.env.RAZORPAY_KEY_SECRET!,
+  });
+  return client;
+}
 
 export async function createOrder(amountInPaise: number, bookingId: string) {
-  return razorpay.orders.create({
+  return razorpay().orders.create({
     amount: amountInPaise,
     currency: "INR",
     receipt: `booking_${bookingId}`,
@@ -41,7 +53,7 @@ export type OrderPaymentState = "paid" | "unpaid" | "unknown";
 
 export async function fetchOrderPaymentState(orderId: string): Promise<OrderPaymentState> {
   try {
-    const order = await razorpay.orders.fetch(orderId);
+    const order = await razorpay().orders.fetch(orderId);
     // Razorpay order status is created → attempted → paid. `amount_paid` is
     // checked as well so a partially captured order still counts as money
     // received rather than something to cancel.

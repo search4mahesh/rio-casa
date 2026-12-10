@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
 import { z } from "zod";
-import { priceRooms, applyGst, resolveSelection } from "@/lib/booking-service";
+import { priceRooms, applyGst, resolveSelection, resolveSingleRoom } from "@/lib/booking-service";
 import { dateOnly, isDayString } from "@/lib/dates";
 import { ok, fail, failValidation } from "@/lib/api-response";
 import { parseSelection } from "@/lib/room-capacity";
@@ -69,7 +69,18 @@ export async function GET(req: NextRequest) {
     requests = resolved.rooms;
     capacity = resolved.allocation.capacity;
   } else {
-    requests = [{ roomId: roomId!, extraBed: extraBed === "true" }];
+    // The same capacity check as the `rooms` branch (B-89): this used to quote
+    // a Standard Room for 40 with `capacity: null`. The headcount adds a bed
+    // when it needs one; `extraBed=true` still previews one for a party that
+    // does not.
+    const single = await resolveSingleRoom(roomId!, guests);
+    if (!single.ok) {
+      return single.reason === "not_found"
+        ? fail("Room not found", 404)
+        : fail("That room does not sleep everyone in the party", 400);
+    }
+    requests = [{ roomId: roomId!, extraBed: single.request.extraBed || extraBed === "true" }];
+    capacity = single.capacity;
   }
 
   const pricing = await priceRooms(requests, checkIn, checkOut);

@@ -38,6 +38,14 @@ describe("GET /api/booking/availability", () => {
     expect(body.error).toMatch(/invalid date/i);
   });
 
+  // B-90: `new Date("2027-02-30")` rolls over to 2 March, so this answered 200
+  // with availability for a stay nobody asked about.
+  it("returns 400 for a date that does not exist, rather than rolling it over", async () => {
+    const res = await GET(req({ checkIn: "2027-02-30", checkOut: "2027-03-05" }));
+    expect(res.status).toBe(400);
+    expect((await res.json()).error).toMatch(/invalid date/i);
+  });
+
   it("returns 400 when checkIn equals checkOut", async () => {
     const res = await GET(req({ checkIn: "2026-07-05", checkOut: "2026-07-05" }));
     expect(res.status).toBe(400);
