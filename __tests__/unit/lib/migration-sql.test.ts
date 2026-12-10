@@ -39,10 +39,14 @@ function migrationFiles(): Array<{ name: string; sql: string }> {
 /**
  * Strip `--` comments before scanning. The comments explaining this very rule
  * quote the broken form, and matching those would make the guard unfixable.
+ *
+ * Split on CRLF as well as LF: a Windows checkout with `core.autocrlf` leaves a
+ * `\r` at the end of every line, `.` does not match it, so `--.*$` never
+ * reached the end of a comment and the guard failed on its own explanation.
  */
 function withoutComments(sql: string): string {
   return sql
-    .split("\n")
+    .split(/\r?\n/)
     .map((line) => line.replace(/--.*$/, ""))
     .join("\n");
 }
