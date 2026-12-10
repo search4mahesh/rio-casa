@@ -168,3 +168,16 @@ export const ADMIN_BRAND = `${PROPERTY.name} Admin`;
 export function telHref(): string {
   return `tel:${PROPERTY.phone.replace(/[^\d+]/g, "")}`;
 }
+
+/**
+ * Google Maps for the property, opened in a tab or the Maps app — the way out
+ * when the embedded map has not loaded, is blocked, or is simply too small to
+ * get directions from on a phone. A search on the name and address rather than
+ * coordinates: `geo` is deliberately unset until real ones are configured
+ * (see SEO in CLAUDE.md), and a guessed pin is worse than a search.
+ */
+export function mapsHref(): string {
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
+    `${PROPERTY.name}, ${PROPERTY.address}`
+  )}`;
+}

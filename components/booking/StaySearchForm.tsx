@@ -34,6 +34,7 @@ export default function StaySearchForm({
   defaultCheckOut = "",
   heading,
   showNights = true,
+  stacked = false,
   className = "bg-earth-white rounded-sm shadow-sm p-5",
   children,
 }: {
@@ -53,6 +54,13 @@ export default function StaySearchForm({
    * feedback this is meant to be.
    */
   showNights?: boolean;
+  /**
+   * Dates side by side with the button underneath, at every width.
+   *
+   * For a narrow column — the pricing card on /rooms/[slug] is at most 400px,
+   * and the one-row layout pushed "Check dates" out past the card's edge.
+   */
+  stacked?: boolean;
   className?: string;
   /** Notes under the form — the caller's errors, hints and result summary. */
   children?: React.ReactNode;
@@ -87,7 +95,13 @@ export default function StaySearchForm({
         {heading ?? t("datesHeading")}
       </p>
 
-      <div className="grid grid-cols-1 sm:grid-cols-[1fr_1fr_auto] gap-3 sm:items-end">
+      <div
+        className={
+          stacked
+            ? "grid grid-cols-2 gap-3"
+            : "grid grid-cols-1 sm:grid-cols-[1fr_1fr_auto] gap-3 sm:items-end"
+        }
+      >
         <Field label={t("checkIn")} labelClassName={LABEL_CLASS}>
           {(id) => (
             <input
@@ -114,7 +128,10 @@ export default function StaySearchForm({
             />
           )}
         </Field>
-        <button type="submit" className="btn-primary text-sm py-2.5 px-6 whitespace-nowrap">
+        <button
+          type="submit"
+          className={`btn-primary text-sm py-2.5 px-6 whitespace-nowrap ${stacked ? "col-span-2" : ""}`}
+        >
           {t("checkDates")}
         </button>
       </div>

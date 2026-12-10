@@ -61,6 +61,20 @@ const AMENITY_ICON: Record<string, "bath" | "wind" | "wifi" | "tv" | "water" | "
   "2 Double Beds": "bed",
 };
 
+/** The amenity's icon where one fits, a check mark where none does. */
+function AmenityIcon({ name }: { name: string }) {
+  const cls = "text-primary shrink-0";
+  switch (AMENITY_ICON[name]) {
+    case "bath":  return <Bath size={15} className={cls} aria-hidden="true" />;
+    case "wind":  return <Wind size={15} className={cls} aria-hidden="true" />;
+    case "wifi":  return <Wifi size={15} className={cls} aria-hidden="true" />;
+    case "tv":    return <Tv size={15} className={cls} aria-hidden="true" />;
+    case "water": return <Droplets size={15} className={cls} aria-hidden="true" />;
+    case "bed":   return <BedDouble size={15} className={cls} aria-hidden="true" />;
+    default:      return <Check size={15} className={cls} aria-hidden="true" />;
+  }
+}
+
 export default async function RoomDetailPage({
   params,
   searchParams,
@@ -154,11 +168,6 @@ export default async function RoomDetailPage({
     );
   };
 
-  const highlights = room.amenities
-    .filter((a) => AMENITY_ICON[a])
-    .slice(0, 4)
-    .map((a) => ({ label: a, icon: AMENITY_ICON[a] }));
-
   return (
     <div className="py-16 bg-earth-bg min-h-screen">
       {/* The offer a search result can quote: the category's *minimum* nightly
@@ -176,56 +185,59 @@ export default async function RoomDetailPage({
         ]}
       />
       <div className="container-resort">
-        {/* Back link */}
         <Link href="/rooms" className="inline-flex items-center gap-2 text-sm text-primary hover:text-primary/80 mb-8 font-sans">
           <ArrowLeft size={16} />
-          Back to Rooms
+          {t("backToRooms")}
         </Link>
 
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-12">
-          {/* Images */}
+        {/* The name and rating span both columns, so on a phone they still
+            come before the photographs rather than after them. */}
+        <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2 mb-6">
           <div>
-            <div className="relative h-80 rounded-sm overflow-hidden mb-3">
+            <h1 className="font-serif text-3xl md:text-4xl text-earth-text">{room.name}</h1>
+            <p className="font-sans text-sm text-earth-text/70 italic mt-1">
+              {room.count === 1 ? t("oneOfThisType") : t("countOfThisType", { count: room.count })}
+            </p>
+          </div>
+          <div className="flex items-center gap-1 text-accent shrink-0">
+            <Star size={16} fill="currentColor" />
+            <span className="font-sans font-semibold">{room.marketing.rating}</span>
+            <span className="text-earth-text/70 text-sm">{t("reviewCount", { count: room.marketing.reviews })}</span>
+          </div>
+        </div>
+
+        {/* Photographs and the description on the left; the price and the
+            action on the right, sticky, so they stay in view while the guest
+            reads. The card used to start ~700px down, under the description,
+            the highlight tiles and the full amenity list — with the left
+            column ending in empty space beside it. */}
+        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(320px,400px)] gap-10 lg:gap-12 items-start">
+          <div>
+            <div className="relative h-80 md:h-96 rounded-sm overflow-hidden mb-3">
               <Image
                 src={room.marketing.heroImage}
                 alt={room.marketing.heroAlt}
                 fill
                 priority
                 className="object-cover"
-                sizes="(max-width: 1024px) 100vw, 50vw"
+                sizes="(max-width: 1024px) 100vw, 60vw"
               />
             </div>
-            <div className="grid grid-cols-3 gap-3">
+            <div className="grid grid-cols-3 gap-3 mb-8">
               {room.marketing.gallery.map((thumb) => (
-                <div key={thumb.src} className="relative h-24 rounded-sm overflow-hidden">
+                <div key={thumb.src} className="relative h-24 md:h-32 rounded-sm overflow-hidden">
                   <Image
                     src={thumb.src}
                     alt={thumb.alt}
                     fill
                     className="object-cover hover:scale-105 transition-transform duration-300"
-                    sizes="(max-width: 1024px) 33vw, 17vw"
+                    sizes="(max-width: 1024px) 33vw, 20vw"
                   />
                 </div>
               ))}
             </div>
-          </div>
 
-          {/* Details */}
-          <div>
-            <div className="flex items-start justify-between mb-1">
-              <h1 className="font-serif text-3xl text-earth-text">{room.name}</h1>
-              <div className="flex items-center gap-1 text-accent shrink-0">
-                <Star size={16} fill="currentColor" />
-                <span className="font-sans font-semibold">{room.marketing.rating}</span>
-                <span className="text-earth-text/70 text-sm">({room.marketing.reviews} reviews)</span>
-              </div>
-            </div>
-
-            <p className="font-sans text-sm text-earth-text/70 italic mb-4">
-              {room.count} {room.count === 1 ? "room" : "rooms"} of this type
-            </p>
-
-            <div className="flex items-center gap-4 text-earth-text/70 text-sm mb-6">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-earth-text/70 text-sm mb-4">
               <div className="flex items-center gap-1.5">
                 <Users size={15} />
                 <span>{t("maxGuests", { count: room.maxGuests })}</span>
@@ -233,43 +245,28 @@ export default async function RoomDetailPage({
               {room.extraBed && (
                 <div className="flex items-center gap-1.5 text-accent">
                   <BedDouble size={15} />
-                  <span>Extra bed available</span>
+                  <span>{t("extraBedAvailable")}</span>
                 </div>
               )}
             </div>
 
-            <p className="font-sans text-earth-text/70 leading-relaxed mb-6">
+            <p className="font-sans text-earth-text/70 leading-relaxed mb-8">
               {room.marketing.longDescription}
             </p>
 
-            {/* Quick highlights */}
-            {highlights.length > 0 && (
-              <div className="grid grid-cols-2 gap-3 mb-6">
-                {highlights.map((h) => (
-                  <div key={h.label} className="flex items-center gap-2.5 bg-earth-white rounded-sm px-3 py-2.5">
-                    {h.icon === "bath" && <Bath size={16} className="text-primary shrink-0" />}
-                    {h.icon === "wind" && <Wind size={16} className="text-primary shrink-0" />}
-                    {h.icon === "wifi" && <Wifi size={16} className="text-primary shrink-0" />}
-                    {h.icon === "tv" && <Tv size={16} className="text-primary shrink-0" />}
-                    {h.icon === "water" && <Droplets size={16} className="text-primary shrink-0" />}
-                    {h.icon === "bed" && <BedDouble size={16} className="text-primary shrink-0" />}
-                    <span className="font-sans text-sm text-earth-text/80">{h.label}</span>
-                  </div>
-                ))}
-              </div>
-            )}
-
-            {/* Full amenities */}
-            <div className="mb-8">
-              <h3 className="font-serif text-lg text-earth-text mb-3">{t("amenities")}</h3>
-              <div className="grid grid-cols-2 gap-2">
+            {/* One amenity list. There used to be two: four "highlight" tiles
+                with icons, then the full checklist repeating the same four
+                beneath them. The icons now sit on the list itself. */}
+            <div>
+              <h2 className="font-serif text-xl text-earth-text mb-3">{t("amenities")}</h2>
+              <ul className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2.5">
                 {room.amenities.map((amenity) => (
-                  <div key={amenity} className="flex items-center gap-2 text-sm text-earth-text/70">
-                    <Check size={14} className="text-primary shrink-0" />
+                  <li key={amenity} className="flex items-center gap-2.5 text-sm text-earth-text/80">
+                    <AmenityIcon name={amenity} />
                     <span>{amenity}</span>
-                  </div>
+                  </li>
                 ))}
-              </div>
+              </ul>
 
               {/* Amenities only some rooms of this type have. Listed apart from
                   the guaranteed ones so the page cannot imply they come as
@@ -278,68 +275,71 @@ export default async function RoomDetailPage({
               {room.someRoomsAmenities.length > 0 && (
                 <div className="mt-4 pt-4 border-t border-primary/10">
                   <p className="font-sans text-xs text-earth-text/70 mb-2">{t("someRoomsAmenities")}</p>
-                  <div className="grid grid-cols-2 gap-2">
+                  <ul className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2.5">
                     {room.someRoomsAmenities.map((amenity) => (
-                      <div key={amenity} className="flex items-center gap-2 text-sm text-earth-text/70">
-                        <Check size={14} className="text-earth-text/70 shrink-0" />
+                      <li key={amenity} className="flex items-center gap-2.5 text-sm text-earth-text/70">
+                        <Check size={15} className="text-earth-text/70 shrink-0" aria-hidden="true" />
                         <span>{amenity}</span>
-                      </div>
+                      </li>
                     ))}
-                  </div>
+                  </ul>
                 </div>
               )}
-            </div>
-
-            {/* Pricing + CTA */}
-            <div className="bg-earth-white rounded-sm p-6 shadow-sm">
-              <div className="flex items-baseline justify-between mb-1">
-                <div>
-                  <span className="font-serif text-3xl text-primary">
-                    ₹{room.pricePerNight.toLocaleString("en-IN")}
-                  </span>
-                  <span className="font-sans text-sm text-earth-text/70 ml-2">{t("perNight")}</span>
-                </div>
-                <span className="font-sans text-xs text-earth-text/70">+taxes</span>
-              </div>
-              <p className="font-sans text-xs text-earth-text/70 mb-4">Extra bed charges apply on request</p>
-
-              {/* The dates, askable here rather than back on the catalogue.
-                  A guest who arrives on this page from a search result has
-                  no dates at all, and sending them to /rooms to set some is
-                  sending them away from the room they came to look at. */}
-              <StaySearchForm
-                minCheckIn={tomorrow}
-                defaultCheckIn={stay.kind === "stay" ? toDayString(stay.checkIn) : searchParams.checkIn}
-                defaultCheckOut={stay.kind === "stay" ? toDayString(stay.checkOut) : searchParams.checkOut}
-                heading={t("checkThisRoom")}
-                className="border border-primary-200 rounded-sm p-4 mb-4"
-              >
-                {stay.kind === "error" && (
-                  <p className="font-sans text-sm text-red-600 mt-3">{t(stay.message)}</p>
-                )}
-              </StaySearchForm>
-
-              {/* What the catalogue already knew, carried through the link.
-                  Only ever stated when there is a stay to measure against —
-                  "available" means nothing without one. */}
-              {freeCount !== null && freeCount > 0 && (
-                <p className={`font-sans text-sm mb-3 ${freeCount <= 2 ? "text-accent" : "text-primary"}`}>
-                  {freeCount === 1 ? t("oneFreeForYourDates") : t("freeForYourDates", { count: freeCount })}
-                </p>
-              )}
-              {soldOut && (
-                <p className="font-sans text-sm text-earth-text/70 mb-3">
-                  {t("soldOutForYourDates")}
-                  {" "}
-                  {nextFree
-                    ? t("nextFree", { date: humanDay(nextFree) })
-                    : t("noNextFree", { days: HORIZON_DAYS })}
-                </p>
-              )}
-
-              {bookAction("w-full text-center block")}
             </div>
           </div>
+
+          {/* `top-24` clears the fixed 64px navbar with room to spare. */}
+          <aside className="lg:sticky lg:top-24">
+              {/* Pricing + CTA */}
+              <div className="bg-earth-white rounded-sm p-6 shadow-sm">
+                <div className="flex items-baseline justify-between mb-1">
+                  <div>
+                    <span className="font-serif text-3xl text-primary">
+                      ₹{room.pricePerNight.toLocaleString("en-IN")}
+                    </span>
+                    <span className="font-sans text-sm text-earth-text/70 ml-2">{t("perNightPlusGst")}</span>
+                  </div>
+                </div>
+                <p className="font-sans text-xs text-earth-text/70 mb-4">{t("extraBedOnRequest")}</p>
+
+                {/* The dates, askable here rather than back on the catalogue.
+                    A guest who arrives on this page from a search result has
+                    no dates at all, and sending them to /rooms to set some is
+                    sending them away from the room they came to look at. */}
+                <StaySearchForm
+                  minCheckIn={tomorrow}
+                  defaultCheckIn={stay.kind === "stay" ? toDayString(stay.checkIn) : searchParams.checkIn}
+                  defaultCheckOut={stay.kind === "stay" ? toDayString(stay.checkOut) : searchParams.checkOut}
+                  heading={t("checkThisRoom")}
+                  stacked
+                  className="border border-primary-200 rounded-sm p-4 mb-4"
+                >
+                  {stay.kind === "error" && (
+                    <p className="font-sans text-sm text-red-600 mt-3">{t(stay.message)}</p>
+                  )}
+                </StaySearchForm>
+
+                {/* What the catalogue already knew, carried through the link.
+                    Only ever stated when there is a stay to measure against —
+                    "available" means nothing without one. */}
+                {freeCount !== null && freeCount > 0 && (
+                  <p className={`font-sans text-sm mb-3 ${freeCount <= 2 ? "text-accent" : "text-primary"}`}>
+                    {freeCount === 1 ? t("oneFreeForYourDates") : t("freeForYourDates", { count: freeCount })}
+                  </p>
+                )}
+                {soldOut && (
+                  <p className="font-sans text-sm text-earth-text/70 mb-3">
+                    {t("soldOutForYourDates")}
+                    {" "}
+                    {nextFree
+                      ? t("nextFree", { date: humanDay(nextFree) })
+                      : t("noNextFree", { days: HORIZON_DAYS })}
+                  </p>
+                )}
+
+                {bookAction("w-full text-center block")}
+              </div>
+          </aside>
         </div>
 
         {/* The price and the action, pinned to the bottom of the viewport on a
@@ -361,7 +361,7 @@ export default async function RoomDetailPage({
             <p className="font-serif text-xl text-primary leading-none">
               {t("fromPrice", { price: room.pricePerNight.toLocaleString("en-IN") })}
             </p>
-            <p className="font-sans text-xs text-earth-text/70 mt-0.5">{t("perNight")}</p>
+            <p className="font-sans text-xs text-earth-text/70 mt-0.5">{t("perNightPlusGst")}</p>
           </div>
           {bookAction("text-sm py-2.5 px-5 whitespace-nowrap shrink-0")}
         </div>

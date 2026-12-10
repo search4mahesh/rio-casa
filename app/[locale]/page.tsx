@@ -7,7 +7,7 @@ import Hero from "@/components/sections/Hero";
 import AmenitiesStrip from "@/components/sections/AmenitiesStrip";
 import FeaturedRooms from "@/components/sections/FeaturedRooms";
 import PropertyGallery from "@/components/sections/PropertyGallery";
-import Testimonials from "@/components/sections/Testimonials";
+import Testimonials, { TESTIMONIALS_SHOWN } from "@/components/sections/Testimonials";
 import LocationSection from "@/components/sections/LocationSection";
 import { CONTENT_REVALIDATE_SECONDS } from "@/lib/content-cache";
 import { addDays, today, toDayString } from "@/lib/dates";
@@ -25,12 +25,11 @@ export default async function HomePage({ params }: { params: { locale: string } 
   // live catalogue rather than written down here — so what Google shows is
   // what checkout charges. A database failure must not take the home page
   // down for it, so the schema is simply omitted.
-  // Approved testimonials, read here so the carousel below can stay a client
-  // component. A failed load renders the section empty rather than taking the
-  // home page down over three quotes.
+  // Approved testimonials. A failed load renders the section empty rather
+  // than taking the home page down over three quotes.
   let testimonials: Awaited<ReturnType<typeof getTestimonials>> = [];
   try {
-    testimonials = await getTestimonials(6);
+    testimonials = await getTestimonials(TESTIMONIALS_SHOWN);
   } catch (err) {
     console.error("[home] Could not load testimonials.", err);
   }

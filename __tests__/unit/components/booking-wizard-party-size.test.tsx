@@ -18,6 +18,7 @@ import userEvent from "@testing-library/user-event";
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 
 const MESSAGES: Record<string, string> = {
+  continueToRooms: "Continue to Room Selection →",
   guests: "Number of Guests",
   guestsDecrease: "Fewer guests",
   guestsIncrease: "More guests",

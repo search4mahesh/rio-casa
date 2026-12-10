@@ -157,16 +157,17 @@ sizes from each other for no reason anyone had decided. One class rather than
 four copies of the string, for the same reason `.input-resort` exists: two
 counters with their own literal is how they came to differ in the first place.
 
-The testimonial dots were 10px, under even the 24px WCAG 2.5.8 floor, and the
-only way through the set. **The visual dot stays 10px; the button around it is
-44px** — a 44px filled circle would be a different design, and what needed to
-grow was the target, not the mark. The row `flex-wrap`s, because six dots
-between two arrows at 44px is wider than a 390px phone.
+The testimonial carousel had 10px dots, under even the 24px WCAG 2.5.8 floor,
+as the only way through the set. Those were enlarged to 44px targets first;
+**the carousel has since been removed outright** — the home page shows three
+reviews as cards (`TESTIMONIALS_SHOWN`), and a control that does not exist has
+no target size to get wrong. Do not bring back a rotator: it hid all but one
+review behind controls, and three side by side is what a visitor actually reads.
 
-`__tests__/unit/components/touch-targets.test.tsx` pins the sizes and the
-carousel's behaviour. jsdom has no layout, so the size half asserts classes
-rather than boxes — the regression being guarded against is someone hand-writing
-a smaller size again, which is visible in the source.
+`__tests__/unit/components/touch-targets.test.tsx` pins the stepper sizes and
+that the reviews render as a static set. jsdom has no layout, so the size half
+asserts classes rather than boxes — the regression being guarded against is
+someone hand-writing a smaller size again, which is visible in the source.
 
 ### A page that pins its own action hides the WhatsApp button
 `hasPinnedActionBar()` in `components/layout/WhatsAppButton.tsx`. The booking
@@ -181,9 +182,11 @@ nothing.
 **The room detail bar is `sticky`, not `fixed`** — same call as the wizard's, and
 for the same reason: it releases at the end of the content instead of sitting
 over the footer for the rest of the page. In flow the price and CTA sat at the
-very end of a long single column, below the photographs, the description, the
-highlights and the full amenity list, so the one thing a guest came to do was
-several screens past where they landed.
+very end of a long single column, below the photographs, the description and
+the full amenity list, so the one thing a guest came to do was several screens
+past where they landed. That bar is the phone layout; on `lg` the pricing card
+is a `sticky` side column beside the photographs, and the form inside it is
+`StaySearchForm stacked` — the one-row layout does not fit 400px.
 
 **One definition of the action, rendered twice.** `bookAction(className)` on the
 detail page returns Book / See ‹date› / See what else is free from a single
@@ -1425,9 +1428,9 @@ the same tab title on both.
   collide, or if the suffix is restated anywhere outside the constant.
 
 **Mind the namespace.** A key read from the wrong one renders the raw key path
-to the visitor — next-intl does not fall back. `perNight` lives under `rooms`,
-and reading it as `booking.perNight` is how the booking wizard once showed
-guests "₹5,500 booking.perNight". Missing keys log
+to the visitor — next-intl does not fall back. `perNightPlusGst` lives under
+`rooms`; the key it replaced was once read as `booking.perNight`, which is how
+the booking wizard showed guests "₹5,500 booking.perNight". Missing keys log
 `IntlError: MISSING_MESSAGE` in the console; that error is worth grepping for
 after touching copy.
 

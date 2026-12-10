@@ -134,9 +134,17 @@ export default function BookingWizard({
   preselectedSlug,
   initialCheckIn,
   initialCheckOut,
+  fromPrice,
 }: {
   locale: string;
   preselectedSlug?: string;
+  /**
+   * The cheapest nightly rate the property sells, for step 1's summary. Passed
+   * in by the page (from the cached room catalogue) rather than fetched here,
+   * so the first screen costs no extra request. Absent when the catalogue
+   * could not be read — the line is simply left out.
+   */
+  fromPrice?: number;
   /** Dates the guest already chose on /rooms, so they are not asked twice. */
   initialCheckIn?: string;
   initialCheckOut?: string;
@@ -673,7 +681,7 @@ export default function BookingWizard({
         <div className="bg-earth-white rounded-sm shadow-sm p-6">
           <h2 className="font-serif text-2xl mb-6 flex items-center gap-2">
             <Calendar size={20} className="text-primary" />
-            Select Your Dates
+            {t("selectDates")}
           </h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
             <Field label={t("checkIn")} labelClassName={LABEL_CLASS}>
@@ -705,7 +713,7 @@ export default function BookingWizard({
               governs — see the note on `setPartySize`. */}
           {nights > 0 && (
             <p className={`font-sans text-sm text-primary-600 ${restoredStay ? "mb-2" : "mb-6"}`}>
-              {nights} {nights === 1 ? "night" : "nights"} selected
+              {t("nightsSelected", { count: nights })}
             </p>
           )}
 
@@ -725,8 +733,26 @@ export default function BookingWizard({
             disabled={nights <= 0}
             className="btn-primary w-full disabled:opacity-50"
           >
-            Continue to Room Selection →
+            {t("continueToRooms")}
           </button>
+
+          {/* What a guest checks before committing to anything. On a phone this
+              step was two date fields and then ~300px of empty screen; the
+              answers to "how much, roughly?" and "when can we arrive?" were
+              three steps away, on the payment screen. The party size stays on
+              step 2, beside the rooms it has to fit into. */}
+          <div className="mt-6 pt-5 border-t border-primary-200 font-sans text-sm text-earth-text/70 space-y-1.5">
+            {fromPrice !== undefined && (
+              <p className="text-earth-text">
+                {t("fromPriceLine", { price: fromPrice.toLocaleString("en-IN") })}
+              </p>
+            )}
+            <p>{tRooms("stayPolicy")}</p>
+            <p>
+              {t("questionsCall")}{" "}
+              <a href={telHref()} className="text-primary underline">{PROPERTY.phone}</a>
+            </p>
+          </div>
         </div>
       )}
 

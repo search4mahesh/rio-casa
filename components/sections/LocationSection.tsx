@@ -1,6 +1,6 @@
 import { useTranslations } from "next-intl";
-import { MapPin, Clock } from "lucide-react";
-import { PROPERTY } from "@/lib/property";
+import { MapPin, Clock, ExternalLink } from "lucide-react";
+import { PROPERTY, mapsHref } from "@/lib/property";
 
 const distances = [
   { from: "Pune", km: "120 km", time: "3 hrs" },
@@ -21,28 +21,56 @@ export default function LocationSection() {
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-10 items-center">
-          {/* Map embed */}
-          <div className="rounded-sm overflow-hidden shadow-sm h-80 bg-primary-100 flex items-center justify-center">
+          {/* Map embed, over a fallback that says where the property is.
+              The iframe loads lazily and can be blocked outright (privacy
+              extensions, a strict network), and until then this box was an
+              empty green tile. The fallback sits underneath, so it is what
+              shows until the map paints over it — and what stays if it never
+              does. */}
+          <div className="relative rounded-sm overflow-hidden shadow-sm h-80 bg-primary-100">
+            <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 p-6 text-center">
+              <MapPin size={28} className="text-primary" aria-hidden="true" />
+              <p className="font-sans text-sm text-earth-text/80 max-w-xs">{PROPERTY.address}</p>
+              <a
+                href={mapsHref()}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="btn-outline text-sm py-2 px-4 inline-flex items-center gap-1.5"
+              >
+                {t("openInMaps")}
+                <ExternalLink size={14} aria-hidden="true" />
+              </a>
+            </div>
             <iframe
               src={PROPERTY.mapEmbedUrl}
-              width="100%"
-              height="100%"
-              style={{ border: 0 }}
               allowFullScreen
               loading="lazy"
               referrerPolicy="no-referrer-when-downgrade"
-              title={`${PROPERTY.name} location`}
+              title={t("mapTitle", { property: PROPERTY.name })}
+              className="relative w-full h-full border-0"
             />
           </div>
 
           {/* Distance info */}
           <div>
-            <div className="flex items-center gap-2 mb-6">
+            <div className="flex items-center gap-2 mb-3">
               <MapPin size={18} className="text-primary" />
               <p className="font-sans text-sm text-earth-text/70">
                 {PROPERTY.address}
               </p>
             </div>
+
+            {/* Directions belong in the Maps app on a phone, not in a 320px
+                embed — so the link is here as well as on the fallback. */}
+            <a
+              href={mapsHref()}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 font-sans text-sm text-primary underline underline-offset-4 mb-6"
+            >
+              {t("getDirections")}
+              <ExternalLink size={14} aria-hidden="true" />
+            </a>
 
             <div className="grid grid-cols-2 gap-4">
               {distances.map((d) => (

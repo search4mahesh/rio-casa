@@ -23,6 +23,7 @@ vi.mock("next/navigation", () => ({
 // The wizard reads copy through next-intl; echo the key's last segment so the
 // tests assert against real rendered text without pinning the copy itself.
 const MESSAGES: Record<string, string> = {
+  continueToRooms: "Continue to Room Selection →",
   checkIn: "Check-in Date",
   checkOut: "Check-out Date",
   guests: "Number of Guests",
