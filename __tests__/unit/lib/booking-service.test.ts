@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 
 // Mock Prisma before importing the module under test
 vi.mock("@/lib/prisma", () => ({
@@ -28,6 +28,7 @@ vi.mock("@/lib/prisma", () => ({
 
 import { applyGst, checkAvailability, getAvailableRooms, quoteStay } from "@/lib/booking-service";
 import { prisma } from "@/lib/prisma";
+import { PROPERTY } from "@/lib/property";
 import { today as todayDate, addDays } from "@/lib/dates";
 
 const mockPrisma = prisma as unknown as {
@@ -168,12 +169,25 @@ describe("quoteStay", () => {
   });
 });
 
-describe("applyGst", () => {
-  it("charges 12% at or below ₹7,500 a night", () => {
+// An unregistered business may not collect GST (B-101).
+describe("applyGst while the property is not GST-registered", () => {
+  it.each([4500, 7500, 12000])("charges a ₹%i night at exactly that", (rate) => {
+    const t = applyGst(rate, 0, 1);
+    expect(t.cgstAmount).toBe(0);
+    expect(t.sgstAmount).toBe(0);
+    expect(t.totalAmount).toBe(rate);
+  });
+});
+
+describe("applyGst once registered", () => {
+  beforeEach(() => { PROPERTY.gstRegistered = true; });
+  afterEach(() => { PROPERTY.gstRegistered = false; });
+
+  it("charges 5% at or below ₹7,500 a night", () => {
     const t = applyGst(7500, 0, 1);
-    expect(t.cgstAmount).toBe(450);
-    expect(t.sgstAmount).toBe(450);
-    expect(t.totalAmount).toBe(8400);
+    expect(t.cgstAmount).toBe(187.5);
+    expect(t.sgstAmount).toBe(187.5);
+    expect(t.totalAmount).toBe(7875);
   });
 
   it("charges 18% above ₹7,500 a night", () => {
@@ -183,10 +197,10 @@ describe("applyGst", () => {
   });
 
   it("applies the slab to the discounted amount, not the gross", () => {
-    // ₹8,000 gross is an 18% room, but ₹1,000 off drops it to the 12% slab.
+    // ₹8,000 gross is an 18% room, but ₹1,000 off drops it to the 5% slab.
     const t = applyGst(8000, 1000, 1);
     expect(t.taxableAmount).toBe(7000);
-    expect(t.cgstAmount).toBe(420);
+    expect(t.cgstAmount).toBe(175);
   });
 });
 

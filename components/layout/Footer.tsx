@@ -126,9 +126,14 @@ export default function Footer({ locale }: { locale: string }) {
 
         <div className="border-t border-earth-white/10 mt-10 pt-6 flex flex-col sm:flex-row justify-between items-center gap-3 text-xs text-earth-white/50">
           <p>{t("copyright", { year, property: PROPERTY.name })}</p>
-          <Link href={`${prefix}/privacy`} className="hover:text-earth-white/80 transition-colors">
-            {t("privacyPolicy")}
-          </Link>
+          <div className="flex flex-wrap justify-center gap-x-6 gap-y-2">
+            <Link href={`${prefix}/cancellation-policy`} className="hover:text-earth-white/80 transition-colors">
+              {t("cancellationPolicy")}
+            </Link>
+            <Link href={`${prefix}/privacy`} className="hover:text-earth-white/80 transition-colors">
+              {t("privacyPolicy")}
+            </Link>
+          </div>
         </div>
       </div>
     </footer>

@@ -7,7 +7,13 @@
  * exceeding the stay it was applied to, which drove `applyGst` negative and
  * sent a negative order amount to Razorpay.
  */
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, beforeAll, afterAll } from "vitest";
+import { PROPERTY } from "@/lib/property";
+
+// These figures are the registered firm's; see booking-service.test.ts for what
+// an unregistered one charges (B-101).
+beforeAll(() => { PROPERTY.gstRegistered = true; });
+afterAll(() => { PROPERTY.gstRegistered = false; });
 
 const h = vi.hoisted(() => ({
   queryRaw: vi.fn(),
@@ -154,7 +160,7 @@ describe("discount is clamped to the stay (B-06)", () => {
 
     const written = h.txBookingCreate.mock.calls[0][0].data;
     expect(written.discountAmount).toBe(2000);
-    expect(written.totalAmount).toBe(2240); // (4000 − 2000) × 1.12
+    expect(written.totalAmount).toBe(2100); // (4000 − 2000) × 1.05
   });
 });
 
@@ -173,12 +179,12 @@ describe("applyGst — floor under the taxable amount (B-06)", () => {
   it("still taxes a normally discounted stay", () => {
     const t = applyGst(10000, 2000, 2);
     expect(t.taxableAmount).toBe(8000);
-    expect(t.cgstAmount).toBe(480); // 6% — avg nightly 4000 ≤ 7500
-    expect(t.totalAmount).toBe(8960);
+    expect(t.cgstAmount).toBe(200); // 2.5% — avg nightly 4000 ≤ 7500
+    expect(t.totalAmount).toBe(8400);
   });
 
   it("lets a discount move the stay into the lower GST slab", () => {
     expect(applyGst(8000, 0, 1).cgstAmount).toBe(720); // 9%
-    expect(applyGst(8000, 1000, 1).cgstAmount).toBe(420); // 6%
+    expect(applyGst(8000, 1000, 1).cgstAmount).toBe(175); // 2.5%
   });
 });

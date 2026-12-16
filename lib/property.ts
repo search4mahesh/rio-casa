@@ -69,6 +69,31 @@ export interface PropertyIdentity {
   billingName: string;
   billingAddress: string;
 
+  /**
+   * Whether the operating firm holds a GSTIN.
+   *
+   * While false, no GST is charged, shown or invoiced anywhere: an
+   * unregistered business may not collect it (B-101). Turning it on takes two
+   * steps together — this flag, and `HOTEL_GSTIN` in the environment, without
+   * which no invoice is issued. It is a fact here rather than "is HOTEL_GSTIN
+   * set?" because the browser prices extra-bed placement too (lib/gst.ts) and
+   * cannot read that variable.
+   */
+  gstRegistered: boolean;
+
+  /**
+   * What a cancelled direct booking gets back, by whole days between the day
+   * the guest tells us and the check-in day. The policy page and the payment
+   * step both read it, so the two cannot promise different things.
+   */
+  cancellation: {
+    /** This many days or more: everything back. */
+    fullRefundDays: number;
+    /** This many days or more, but under `fullRefundDays`: a share back. */
+    partialRefundDays: number;
+    partialRefundPercent: number;
+  };
+
   phone: string;
   /** General enquiries. The fallback for `EMAIL_RESORT`. */
   email: string;
@@ -107,6 +132,14 @@ export const PROPERTY: PropertyIdentity = {
   address: "Mahabaleshwar, Satara District, Maharashtra — 412806",
   billingName: "Rio Casa Resort",
   billingAddress: "Mahabaleshwar, Satara District, Maharashtra - 412806",
+
+  gstRegistered: false,
+
+  cancellation: {
+    fullRefundDays: 7,
+    partialRefundDays: 3,
+    partialRefundPercent: 50,
+  },
 
   phone: "+91 98765 43210",
   email: "info@riocasa.in",

@@ -23,7 +23,7 @@ const MESSAGES: Record<string, string> = {
   guestsDecrease: "Fewer guests",
   guestsIncrease: "More guests",
   selectRoom: "Select Room",
-  perNightPlusGst: "per night + GST",
+  perNight: "per night",
 };
 vi.mock("next-intl", () => ({
   useTranslations: () => (key: string) => MESSAGES[key] ?? key,

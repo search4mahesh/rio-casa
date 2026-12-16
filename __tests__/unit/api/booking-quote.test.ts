@@ -1,11 +1,17 @@
 /**
  * The wizard used to compute `pricePerNight × nights` client-side and label it
  * "Total Amount". The server prices through `quoteStay` → `applyGst`, adding
- * 12% or 18% GST and any weekend markup, so the guest approved one number and
+ * GST and any weekend markup, so the guest approved one number and
  * Razorpay opened for another. This endpoint is where the summary screen now
  * gets its figures — it has to agree with what the booking will actually cost.
  */
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, beforeAll, afterAll } from "vitest";
+import { PROPERTY } from "@/lib/property";
+
+// These figures are the registered firm's; see booking-service.test.ts for what
+// an unregistered one charges (B-101).
+beforeAll(() => { PROPERTY.gstRegistered = true; });
+afterAll(() => { PROPERTY.gstRegistered = false; });
 import { NextRequest } from "next/server";
 
 // The route prices through `priceRooms`, which reads the rooms with `findMany`
@@ -65,11 +71,11 @@ describe("GET /api/booking/quote", () => {
     const { data } = await res.json();
     expect(data.nights).toBe(2);
     expect(data.subtotal).toBe(10000);
-    // avg nightly 5000 ≤ 7500 → 12% (CGST 6 + SGST 6)
-    expect(data.cgstAmount).toBe(600);
-    expect(data.sgstAmount).toBe(600);
-    expect(data.taxAmount).toBe(1200);
-    expect(data.totalAmount).toBe(11200);
+    // avg nightly 5000 ≤ 7500 → 5% (CGST 2.5 + SGST 2.5)
+    expect(data.cgstAmount).toBe(250);
+    expect(data.sgstAmount).toBe(250);
+    expect(data.taxAmount).toBe(500);
+    expect(data.totalAmount).toBe(10500);
 
     // The bug in one assertion: the old client-side figure was the subtotal.
     expect(data.totalAmount).not.toBe(data.subtotal);

@@ -3,6 +3,7 @@ import Image from "next/image";
 import { getTranslations } from "next-intl/server";
 import { Users, Star, Bath, BedDouble } from "lucide-react";
 import { getRoomCategories } from "@/lib/room-catalogue";
+import { PROPERTY } from "@/lib/property";
 
 export default async function FeaturedRooms({ locale }: { locale: string }) {
   const t = await getTranslations("home");
@@ -71,11 +72,12 @@ export default async function FeaturedRooms({ locale }: { locale: string }) {
                 <div className="flex items-center justify-between mt-auto">
                   <div>
                     <span className="font-serif text-2xl text-primary">₹{room.pricePerNight.toLocaleString("en-IN")}</span>
-                    {/* "+ GST" on the card, not only on the detail page: the
-                        first total a guest is shown is the card's figure plus
-                        12–18%, and a card that did not say so reads as a
-                        bait price at checkout. */}
-                    <span className="font-sans text-xs text-earth-text/70 ml-1">{rooms("perNightPlusGst")}</span>
+                    {/* Says "+ GST" whenever GST will be added, not only on
+                        the detail page: a card that did not say so reads as
+                        a bait price at checkout. */}
+                    <span className="font-sans text-xs text-earth-text/70 ml-1">
+                      {rooms("perNight", { gst: String(PROPERTY.gstRegistered) })}
+                    </span>
                   </div>
                   <Link href={`${prefix}/rooms/${room.slug}`} className="btn-outline text-sm py-2 px-4">
                     {rooms("bookRoom")}

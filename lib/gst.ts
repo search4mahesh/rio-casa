@@ -1,28 +1,37 @@
 // ─────────────────────────────────────────────────────────────
-// GST slab for hotel accommodation, in one place.
+// GST on hotel accommodation, in one place.
 //
-// The rate crosses from 12% to 18% above ₹7,500 average nightly tariff.
-// Two call sites need the threshold and must not drift: `applyGst` in
+// **Whether there is any comes first.** `PROPERTY.gstRegistered` is false until
+// the operating firm has a GSTIN, and an unregistered business may not collect
+// GST at all (CGST Act s.32) — so every rate below is 0 until that flag is
+// turned on, and guests pay the tariff and nothing more (B-101).
+//
+// Once registered: 5% (without input tax credit) up to ₹7,500 a night since
+// 22 Sep 2025 — it was 12% before that — and 18% above.
+//
+// Two call sites need the rate and must not drift: `applyGst` in
 // lib/booking-service.ts, which charges the tax, and `allocate` in
 // lib/room-capacity.ts, which decides *which* room carries an extra bed —
 // and that decision can push a room's tariff across the slab (B-88). A bed
 // placed in the ₹7,500 family room lifts it to ₹8,500 and taxes the whole
-// room at 18%; the same bed in a ₹4,500 standard stays at 12%.
+// room at 18%; the same bed in a ₹4,500 standard stays at 5%.
 //
-// This module imports nothing, so both lib/booking-service.ts and
-// lib/room-capacity.ts (which booking-service already imports) can read it
-// without forming a cycle.
+// `allocate` also runs in the browser, which is why registration is a fact in
+// lib/property.ts and not derived from `HOTEL_GSTIN`: a server-only variable
+// would make the wizard and the server place the same bed in different rooms.
 // ─────────────────────────────────────────────────────────────
+import { PROPERTY } from "@/lib/property";
 
-/** Above this average nightly tariff, accommodation GST is 18% rather than 12%. */
+/** Above this average nightly tariff, accommodation GST is 18% rather than 5%. */
 export const GST_SLAB_THRESHOLD = 7500;
 
 /**
- * Combined GST fraction (CGST + SGST) for an average nightly tariff.
- * 0.12 at or below the slab, 0.18 above it.
+ * Combined GST percentage (CGST + SGST) for an average nightly tariff:
+ * 0 while the property is unregistered, then 5 up to the slab and 18 above it.
  */
-export function gstFraction(avgNightly: number): number {
-  return avgNightly <= GST_SLAB_THRESHOLD ? 0.12 : 0.18;
+export function gstPercent(avgNightly: number): number {
+  if (!PROPERTY.gstRegistered) return 0;
+  return avgNightly <= GST_SLAB_THRESHOLD ? 5 : 18;
 }
 
 /**
@@ -32,7 +41,6 @@ export function gstFraction(avgNightly: number): number {
  * should minimise, not the bare bed rate (B-88).
  */
 export function extraBedNightlyCost(pricePerNight: number, extraBedRate: number): number {
-  const gstWithout = pricePerNight * gstFraction(pricePerNight);
-  const gstWith = (pricePerNight + extraBedRate) * gstFraction(pricePerNight + extraBedRate);
-  return extraBedRate + (gstWith - gstWithout);
+  const gstOn = (nightly: number) => (nightly * gstPercent(nightly)) / 100;
+  return extraBedRate + (gstOn(pricePerNight + extraBedRate) - gstOn(pricePerNight));
 }

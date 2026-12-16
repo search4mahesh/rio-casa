@@ -5,7 +5,13 @@
  * lock covering every room, money that adds up to what Razorpay was charged,
  * and one promo redemption per party rather than one per room.
  */
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, beforeAll, afterAll } from "vitest";
+import { PROPERTY } from "@/lib/property";
+
+// These figures are the registered firm's; see booking-service.test.ts for what
+// an unregistered one charges (B-101).
+beforeAll(() => { PROPERTY.gstRegistered = true; });
+afterAll(() => { PROPERTY.gstRegistered = false; });
 
 const h = vi.hoisted(() => ({
   queryRaw: vi.fn(),
@@ -210,7 +216,7 @@ describe("createGroupBooking — money", () => {
 
   it("keeps the GST slab per room rather than on the party total", async () => {
     // Two ₹4,500 rooms sum to ₹9,000 — above the slab boundary — but each room
-    // is a ₹4,500 tariff, so both stay at 12%.
+    // is a ₹4,500 tariff, so both stay at 5%.
     setRooms([standard, { ...standard, id: "r_std2" }]);
 
     const result = await createGroupBooking({
@@ -220,9 +226,9 @@ describe("createGroupBooking — money", () => {
     });
 
     for (const call of h.txBookingCreate.mock.calls) {
-      expect(call[0].data.totalAmount).toBe(5040); // 4500 × 1.12
+      expect(call[0].data.totalAmount).toBe(4725); // 4500 × 1.05
     }
-    expect(result.group!.totalAmount).toBe(10080);
+    expect(result.group!.totalAmount).toBe(9450);
   });
 
   it("splits one promo across the rooms so the parts sum to the whole", async () => {

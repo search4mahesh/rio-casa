@@ -7,6 +7,7 @@ import {
   PLACEHOLDER_GSTIN,
   GSTIN_PATTERN,
 } from "@/lib/hotel-details";
+import { PROPERTY } from "@/lib/property";
 
 /**
  * B-62 — `HOTEL_GSTIN` fell back to `27XXXXX0000X1ZX`, which was snapshotted
@@ -21,11 +22,15 @@ import {
 const REAL = "27AABCU9603R1ZM";
 const ENV = { ...process.env };
 
+// The rules below are the registered firm's. What an unregistered one does is
+// the last block (B-101).
 beforeEach(() => {
   process.env = { ...ENV };
+  PROPERTY.gstRegistered = true;
 });
 
 afterEach(() => {
+  PROPERTY.gstRegistered = false;
   process.env = ENV;
   vi.restoreAllMocks();
 });
@@ -155,5 +160,37 @@ describe("hotelDetailsForDisplay — never throws", () => {
 
     expect(() => hotelDetailsForDisplay()).not.toThrow();
     expect(hotelDetailsForDisplay().problem).toMatch(/not set/i);
+  });
+});
+
+describe("while the property is not GST-registered (B-101)", () => {
+  beforeEach(() => {
+    PROPERTY.gstRegistered = false;
+    process.env.NODE_ENV = "production";
+  });
+
+  it.each([
+    ["unset", undefined],
+    ["the placeholder", PLACEHOLDER_GSTIN],
+    ["a real number", REAL],
+  ])("bills in production with no GSTIN when HOTEL_GSTIN is %s", (_label, value) => {
+    if (value === undefined) delete process.env.HOTEL_GSTIN;
+    else process.env.HOTEL_GSTIN = value;
+
+    const details = hotelBillingDetails();
+    expect(details.gstin).toBe("");
+    expect(details.name).not.toBe("");
+  });
+
+  it("is not shown as a problem", () => {
+    delete process.env.HOTEL_GSTIN;
+    expect(hotelDetailsForDisplay()).toMatchObject({ registered: false, problem: null });
+  });
+
+  // Registered, variable set, flag forgotten: the firm would owe GST it never
+  // collected, and nothing else would say so.
+  it("warns when a real GSTIN is configured but the flag is still off", () => {
+    process.env.HOTEL_GSTIN = REAL;
+    expect(hotelDetailsForDisplay().problem).toMatch(/not GST-registered/i);
   });
 });

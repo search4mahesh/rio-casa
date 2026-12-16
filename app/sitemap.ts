@@ -35,6 +35,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: absoluteUrl("/contact"),  changeFrequency: "yearly",  priority: 0.6 },
     { url: absoluteUrl("/blog"),     changeFrequency: "weekly",  priority: 0.6 },
     { url: absoluteUrl("/privacy"),  changeFrequency: "yearly",  priority: 0.2 },
+    { url: absoluteUrl("/cancellation-policy"), changeFrequency: "yearly", priority: 0.3 },
   ] satisfies MetadataRoute.Sitemap).map((entry) => ({ ...entry, lastModified: now }));
 
   // A database failure must not take the whole sitemap down: a sitemap missing

@@ -749,7 +749,7 @@ counter allocators drifted apart before. A group of one keeps the plain
   are never a client field — a browser that could say "no extra bed" for a party
   of five books a room nobody sets a bed up in. Same rule as totals, below.
 - **GST is per room, not per party.** The slab belongs to the tariff per room per
-  night, so three ₹4,500 rooms stay at 12% rather than being pushed to 18% by a
+  night, so three ₹4,500 rooms stay at 5% rather than being pushed to 18% by a
   ₹13,500 sum. A promo discount is split across rooms in proportion to what each
   costs, with the rounding remainder on the last, so the parts sum to exactly
   what Razorpay was charged.
@@ -992,7 +992,8 @@ code buys depends on the subtotal, so `quoteStay` → `claimPromo` → `applyGst
   two rooms. That is the property's decision, not a gap to close — do not
   "correct" it into `maxExtraBeds: 2` without asking first.
 - **The GST slab follows the discounted amount**, so a promo can move a stay
-  from 18% to 12%.
+  from 18% to 5%.
+- **Today there is no GST at all.** See **GST registration** below.
 
 `rateOverride` is the front desk negotiating a nightly rate. It replaces the
 whole tariff: no rate plan, no weekend markup, no extra bed on top — the desk
@@ -1168,7 +1169,30 @@ documentation, not a hardcoded fact. The allowlist is short and each entry
 carries its reason: `app/global-error.tsx` (depends on nothing by design) and
 the editorial-copy modules.
 
+## GST registration — `PROPERTY.gstRegistered`
+The operating firm has no GSTIN (owner, 2026-12-16), and an unregistered
+business may not collect GST. So `gstPercent` in `lib/gst.ts` returns 0, prices
+say "per night" with no "+ GST", tax rows are left out, and check-out issues a
+plain invoice with an empty `hotelGstin` (B-101).
+
+**When the firm registers, do both together:** set `gstRegistered: true` and set
+`HOTEL_GSTIN` in Vercel. The rates become 5% up to ₹7,500 a night and 18% above.
+The flag without the variable means no invoices; the variable without the flag
+means no GST is charged, and Setup → Hotel says so.
+
+It is a flag rather than "is `HOTEL_GSTIN` set?" because the browser runs
+`lib/gst.ts` too, to decide which room an extra bed goes in, and cannot read
+that variable. Tests that need the registered figures set the flag themselves.
+
+## Cancellation policy — `PROPERTY.cancellation`
+Full refund 7+ days before check-in, 50% at 3–6 days, nothing after that or for
+a no-show. `/cancellation-policy` and the payment step both read these numbers.
+**Nothing calculates or sends a refund**: a manager cancels the booking, types
+the refund amount, and issues it in the Razorpay dashboard.
+
 ## Invoicing identity — `lib/hotel-details.ts`
+*Applies once the firm is GST-registered; until then see the section above.*
+
 `HOTEL_GSTIN` fell back to `27XXXXX0000X1ZX`, and that placeholder was
 snapshotted onto every `Invoice` row at check-out and printed on the tax
 invoice handed to the guest. All 35 invoices on file carried it (B-62).

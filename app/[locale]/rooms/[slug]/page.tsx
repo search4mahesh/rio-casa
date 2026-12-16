@@ -297,7 +297,7 @@ export default async function RoomDetailPage({
                     <span className="font-serif text-3xl text-primary">
                       ₹{room.pricePerNight.toLocaleString("en-IN")}
                     </span>
-                    <span className="font-sans text-sm text-earth-text/70 ml-2">{t("perNightPlusGst")}</span>
+                    <span className="font-sans text-sm text-earth-text/70 ml-2">{t("perNight", { gst: String(PROPERTY.gstRegistered) })}</span>
                   </div>
                 </div>
                 <p className="font-sans text-xs text-earth-text/70 mb-4">{t("extraBedOnRequest")}</p>
@@ -361,7 +361,7 @@ export default async function RoomDetailPage({
             <p className="font-serif text-xl text-primary leading-none">
               {t("fromPrice", { price: room.pricePerNight.toLocaleString("en-IN") })}
             </p>
-            <p className="font-sans text-xs text-earth-text/70 mt-0.5">{t("perNightPlusGst")}</p>
+            <p className="font-sans text-xs text-earth-text/70 mt-0.5">{t("perNight", { gst: String(PROPERTY.gstRegistered) })}</p>
           </div>
           {bookAction("text-sm py-2.5 px-5 whitespace-nowrap shrink-0")}
         </div>

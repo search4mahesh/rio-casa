@@ -3,6 +3,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { Users, Star, Bath, BedDouble } from "lucide-react";
 import { getRoomCategories } from "@/lib/room-catalogue";
+import { PROPERTY } from "@/lib/property";
 import { catalogueAvailability } from "@/lib/booking-service";
 import { addDays, dateOnly, today, toDayString } from "@/lib/dates";
 import { pageMetadata } from "@/lib/page-metadata";
@@ -225,7 +226,7 @@ export default async function RoomsPage({
                       <span className="font-serif text-2xl text-primary">
                         ₹{room.pricePerNight.toLocaleString("en-IN")}
                       </span>
-                      <span className="font-sans text-xs text-earth-text/70 ml-1">{t("perNightPlusGst")}</span>
+                      <span className="font-sans text-xs text-earth-text/70 ml-1">{t("perNight", { gst: String(PROPERTY.gstRegistered) })}</span>
                     </div>
                     <div className="flex items-center gap-1 text-earth-text/70 text-sm">
                       <Users size={14} />

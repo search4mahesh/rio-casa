@@ -86,8 +86,11 @@ Variables (Production). Each bug id (B-84 …) is in `BUGS.md`.
 
 ## 3. Things only the owner can provide / decide
 
-- [ ] **GSTIN** — confirm `HOTEL_GSTIN` in Vercel is the property's **real
-      registered GSTIN**. It is snapshotted onto every tax invoice at check-out
+- [x] **GST off** — the firm has no GSTIN and has not applied (owner,
+      2026-12-16), so the site charges, shows and invoices no GST (B-101).
+- [ ] **When the firm registers for GST** — set `gstRegistered: true` in
+      `lib/property.ts` and `HOTEL_GSTIN` in Vercel to the **real registered
+      GSTIN**, together. It is snapshotted onto every tax invoice at check-out
       and cannot be corrected on an invoice already issued (that is exactly what
       B-62 was — 35 invoices went out under a placeholder). If any invoices were
       issued under a wrong value, `prisma/repair-invoice-gstin.ts --apply` fixes
@@ -126,7 +129,7 @@ Still to do with **live** keys, since test mode moves no real money:
 
 - [ ] Make one real low-value booking through the website and pay it.
 - [ ] Confirm the whole chain fires: **payment captured → confirmation page →
-      confirmation email → GST invoice raised at check-out**.
+      confirmation email → invoice raised at check-out**.
 - [ ] Cancel/refund that test booking afterward.
 
 Until this passes, nothing confirms real money moves correctly end to end.

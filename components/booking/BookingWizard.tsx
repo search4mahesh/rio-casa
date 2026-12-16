@@ -150,7 +150,7 @@ export default function BookingWizard({
   initialCheckOut?: string;
 }) {
   const t = useTranslations("booking");
-  // "perNightPlusGst" lives in the rooms namespace, not booking.
+  // "perNight" lives in the rooms namespace, not booking.
   const tRooms = useTranslations("rooms");
   const router = useRouter();
   const prefix = `/${locale}`;
@@ -739,7 +739,7 @@ export default function BookingWizard({
           <div className="mt-6 pt-5 border-t border-primary-200 font-sans text-sm text-earth-text/70 space-y-1.5">
             {fromPrice !== undefined && (
               <p className="text-earth-text">
-                {t("fromPriceLine", { price: fromPrice.toLocaleString("en-IN") })}
+                {t("fromPriceLine", { price: fromPrice.toLocaleString("en-IN"), gst: String(PROPERTY.gstRegistered) })}
               </p>
             )}
             <p>{tRooms("stayPolicy")}</p>
@@ -876,7 +876,7 @@ export default function BookingWizard({
                         <p className="font-serif text-xl text-primary">
                           ₹{cat.pricePerNight.toLocaleString("en-IN")}
                         </p>
-                        <p className="font-sans text-xs text-earth-text/70">{tRooms("perNightPlusGst")}</p>
+                        <p className="font-sans text-xs text-earth-text/70">{tRooms("perNight", { gst: String(PROPERTY.gstRegistered) })}</p>
                       </div>
                     </div>
                   </div>
@@ -1015,12 +1015,16 @@ export default function BookingWizard({
                         </div>
                       )}
 
-                      <div className="flex justify-between gap-3 text-primary/70">
-                        <span>GST</span>
-                        <span>
-                          ₹{(displayTotals?.taxAmount ?? quote.taxAmount).toLocaleString("en-IN")}
-                        </span>
-                      </div>
+                      {/* No row at all when there is no tax: "GST ₹0" invites
+                          the question of why (B-101). */}
+                      {(displayTotals?.taxAmount ?? quote.taxAmount) > 0 && (
+                        <div className="flex justify-between gap-3 text-primary/70">
+                          <span>{t("taxes")}</span>
+                          <span>
+                            ₹{(displayTotals?.taxAmount ?? quote.taxAmount).toLocaleString("en-IN")}
+                          </span>
+                        </div>
+                      )}
 
                       <div className="flex justify-between gap-3 pt-1.5 mt-1 border-t border-primary/15 font-semibold">
                         <span>Total</span>
@@ -1127,7 +1131,7 @@ export default function BookingWizard({
               <div className="flex justify-between"><span className="text-earth-text/70">Guests</span><span>{guests}</span></div>
               <div className="flex justify-between"><span className="text-earth-text/70">Rooms</span><span>{selectedRooms}{plan.totalExtraBeds > 0 ? ` (+${plan.totalExtraBeds} extra ${plan.totalExtraBeds === 1 ? "bed" : "beds"})` : ""}</span></div>
 
-              {/* Room charges and GST are itemised so the total is checkable
+              {/* Room charges and any GST are itemised so the total is checkable
                   against what Razorpay opens for, rather than a bare number
                   the guest has to take on trust. Discount (if a promo code
                   applied) is drawn from the same server response — never
@@ -1144,10 +1148,12 @@ export default function BookingWizard({
                       <span>−₹{displayTotals.discountAmount.toLocaleString("en-IN")}</span>
                     </div>
                   )}
-                  <div className="flex justify-between">
-                    <span className="text-earth-text/70">{t("taxes")}</span>
-                    <span>₹{displayTotals.taxAmount.toLocaleString("en-IN")}</span>
-                  </div>
+                  {displayTotals.taxAmount > 0 && (
+                    <div className="flex justify-between">
+                      <span className="text-earth-text/70">{t("taxes")}</span>
+                      <span>₹{displayTotals.taxAmount.toLocaleString("en-IN")}</span>
+                    </div>
+                  )}
                   <div className="border-t border-primary-200 pt-2 mt-2 flex justify-between font-semibold text-primary text-base">
                     <span>{t("totalAmount")}</span>
                     <span>₹{displayTotals.totalAmount.toLocaleString("en-IN")}</span>
@@ -1225,8 +1231,26 @@ export default function BookingWizard({
             <div className="border border-primary-200 rounded-sm p-4 mb-6 font-sans text-xs text-earth-text/70 space-y-1.5">
               <p className="font-medium text-earth-text text-sm">{t("policyTitle")}</p>
               <p>{t("policyTimes")}</p>
-              <p>{t("policyTotal")}</p>
+              <p>{t("policyTotal", { gst: String(PROPERTY.gstRegistered) })}</p>
               <p>{t("policyHold")}</p>
+              {/* A new tab: leaving this page here would cost the guest the
+                  rooms they picked and the details they typed. */}
+              <p>
+                {t("policyCancellation", {
+                  fullDays: PROPERTY.cancellation.fullRefundDays,
+                  partialDays: PROPERTY.cancellation.partialRefundDays,
+                  partialUntil: PROPERTY.cancellation.fullRefundDays - 1,
+                  percent: PROPERTY.cancellation.partialRefundPercent,
+                })}{" "}
+                <a
+                  href="/cancellation-policy"
+                  target="_blank"
+                  rel="noopener"
+                  className="text-primary underline"
+                >
+                  {t("policyCancellationLink")}
+                </a>
+              </p>
               {/* The number is passed in rather than written into the string:
                   it is a property fact, and `lib/property.ts` is where those
                   are stated. */}

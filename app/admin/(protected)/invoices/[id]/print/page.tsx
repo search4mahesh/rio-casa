@@ -151,10 +151,14 @@ export default function InvoicePrintPage({ params }: { params: { id: string } })
               </div>
             </div>
             <div className="text-xs text-gray-600 mt-2 whitespace-pre-line">{invoice.hotelAddress}</div>
-            <div className="text-xs text-gray-700 mt-1"><strong>GSTIN:</strong> {invoice.hotelGstin}</div>
+            {invoice.hotelGstin && (
+              <div className="text-xs text-gray-700 mt-1"><strong>GSTIN:</strong> {invoice.hotelGstin}</div>
+            )}
           </div>
           <div className="text-right">
-            <h2 className="text-3xl font-bold text-gray-900">TAX INVOICE</h2>
+            {/* Only a GSTIN makes it a tax invoice; without one it is a plain
+                invoice, and shows no tax (B-101). */}
+            <h2 className="text-3xl font-bold text-gray-900">{invoice.hotelGstin ? "TAX INVOICE" : "INVOICE"}</h2>
             <div className="mt-3 text-sm">
               <div><span className="text-gray-500">Invoice #:</span> <span className="font-mono font-semibold">{invoice.invoiceNumber}</span></div>
               <div><span className="text-gray-500">Date:</span> {fmtDate(invoice.invoiceDate)}</div>
@@ -225,10 +229,12 @@ export default function InvoicePrintPage({ params }: { params: { id: string } })
                   <td className="text-right px-3 py-1.5 text-red-600">- ₹{fmtINR(invoice.discount)}</td>
                 </tr>
               )}
-              <tr className="border-t border-gray-200">
-                <td className="px-3 py-1.5 text-gray-600">Taxable Amount</td>
-                <td className="text-right px-3 py-1.5 font-medium">₹{fmtINR(invoice.taxableAmount)}</td>
-              </tr>
+              {invoice.hotelGstin && (
+                <tr className="border-t border-gray-200">
+                  <td className="px-3 py-1.5 text-gray-600">Taxable Amount</td>
+                  <td className="text-right px-3 py-1.5 font-medium">₹{fmtINR(invoice.taxableAmount)}</td>
+                </tr>
+              )}
               {invoice.cgstAmount && Number(invoice.cgstAmount) > 0 && (
                 <tr>
                   <td className="px-3 py-1.5 text-gray-600">CGST @ {invoice.cgstRate}%</td>
@@ -263,7 +269,7 @@ export default function InvoicePrintPage({ params }: { params: { id: string } })
               <ul className="space-y-0.5 list-disc list-inside">
                 <li>This is a computer-generated invoice. No signature required.</li>
                 <li>Check-in time: 12:00 PM · Check-out time: 11:00 AM</li>
-                <li>GST as per the Government of India norms.</li>
+                {invoice.hotelGstin && <li>GST as per the Government of India norms.</li>}
               </ul>
             </div>
             <div className="text-right">

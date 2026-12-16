@@ -1,5 +1,6 @@
 import { Prisma } from "../lib/generated/prisma/client";
 import { makeScriptClient } from "./script-client";
+import { gstPercent } from "../lib/gst";
 
 // ─────────────────────────────────────────────────────────────
 // Generate realistic bookings around today so the calendar and
@@ -46,10 +47,10 @@ function pick<T>(arr: readonly T[]): T {
   return arr[randomInt(0, arr.length - 1)];
 }
 
-/** Mirrors the GST split in lib/booking-service.ts: 12% up to ₹7,500/night, else 18%. */
+/** Same GST as a real booking; see lib/gst.ts. */
 function priceStay(nightlyRate: number, nights: number) {
   const subtotal = nightlyRate * nights;
-  const gstRate = subtotal / nights <= 7500 ? 6 : 9;
+  const gstRate = gstPercent(subtotal / nights) / 2;
   const cgstAmount = Math.round(subtotal * gstRate) / 100;
   const sgstAmount = cgstAmount;
   return { subtotal, cgstAmount, sgstAmount, totalAmount: subtotal + cgstAmount + sgstAmount };

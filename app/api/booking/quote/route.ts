@@ -13,8 +13,8 @@ import { parseSelection } from "@/lib/room-capacity";
 // `applyGst` pair every booking path uses.
 //
 // It exists because the wizard was quoting `pricePerNight × nights` client-side
-// and calling that the total. The server adds GST at 12% or 18% and the rate
-// plan's weekend markup on top, so the guest agreed to one number on the
+// and calling that the total. The server adds GST and the rate plan's
+// weekend markup on top, so the guest agreed to one number on the
 // summary screen and Razorpay opened for another — roughly 18% higher on a
 // weekend. The correct figure was only available as a side effect of creating
 // the booking, which is far too late to show anyone.

@@ -20,7 +20,7 @@ import {
   type Allocation,
   type RoomSelection,
 } from "@/lib/room-capacity";
-import { GST_SLAB_THRESHOLD } from "@/lib/gst";
+import { gstPercent } from "@/lib/gst";
 
 // ─────────────────────────────────────────────
 // TYPES
@@ -746,8 +746,9 @@ export async function quoteStay(args: {
 /**
  * GST on accommodation, applied to the discounted amount.
  *
- * 12% (CGST 6% + SGST 6%) if the average nightly rate is ≤ ₹7,500,
- * 18% (CGST 9% + SGST 9%) above it.
+ * The rate is `gstPercent`'s: nothing while the property is not GST-registered
+ * (B-101), otherwise 5% up to ₹7,500 average a night and 18% above, split
+ * evenly into CGST and SGST.
  */
 export function applyGst(subtotal: number, discount: number, nights: number): StayTotals {
   // Floored, so a discount worth more than the stay zeroes the bill rather than
@@ -757,7 +758,7 @@ export function applyGst(subtotal: number, discount: number, nights: number): St
   // negative total no matter who calls it.
   const taxableAmount = Math.max(0, subtotal - discount);
   const avgNightly = taxableAmount / nights;
-  const gstRate = avgNightly <= GST_SLAB_THRESHOLD ? 6 : 9; // each component (CGST + SGST)
+  const gstRate = gstPercent(avgNightly) / 2; // each component (CGST + SGST)
   const cgstAmount = Math.round(taxableAmount * gstRate) / 100;
   const sgstAmount = Math.round(taxableAmount * gstRate) / 100;
   return {

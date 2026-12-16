@@ -48,7 +48,7 @@
   "rooms": {
     "title": "Rooms & Suites",
     "subtitle": "Choose your perfect stay",
-    "perNightPlusGst": "per night + GST",
+    "perNight": "{gst, select, true {per night + GST} other {per night}}",
     "backToRooms": "Back to Rooms",
     "oneOfThisType": "1 room of this type",
     "countOfThisType": "{count} rooms of this type",
@@ -114,7 +114,6 @@
     "taxes": "GST",
     "priceLoading": "Calculating price…",
     "priceUnavailable": "We could not calculate the price for these dates. Please go back and try again.",
-    "taxNote": "Includes all taxes.",
     "guestsDecrease": "Fewer guests",
     "guestsIncrease": "More guests",
     "specialRequestsPlaceholder": "Early check-in, anniversary decoration, dietary requirements...",
@@ -134,12 +133,14 @@
     "selectDates": "Select Your Dates",
     "nightsSelected": "{count, plural, one {# night} other {# nights}} selected",
     "continueToRooms": "Continue to Room Selection →",
-    "fromPriceLine": "Rooms from ₹{price} per night + GST",
+    "fromPriceLine": "Rooms from ₹{price} {gst, select, true {per night + GST} other {per night}}",
     "questionsCall": "Questions before you book? Call us on",
     "policyTitle": "Before you pay",
     "policyTimes": "Check-in from 12:00 PM · Check-out by 11:00 AM.",
-    "policyTotal": "The total above is what you pay now, GST included.",
+    "policyTotal": "{gst, select, true {The total above is what you pay now, GST included.} other {The total above is what you pay now. No tax is added to it.}}",
     "policyHold": "Your room is held while you pay. If the payment is not completed, the room goes back on the calendar.",
+    "policyCancellation": "Cancel {fullDays} or more days before check-in for a full refund, or {partialDays} to {partialUntil} days before for {percent}% back. After that there is no refund.",
+    "policyCancellationLink": "Read the cancellation policy (opens in a new tab)",
     "policyChanges": "To change or cancel this booking, call us on {phone}.",
     "restored": "We kept the dates and rooms you chose earlier.",
     "restoredClear": "Start again",
@@ -206,7 +207,8 @@
     "contact": "Contact Us",
     "followUs": "Follow Us",
     "copyright": "© {year} {property}. All rights reserved.",
-    "privacyPolicy": "Privacy Policy"
+    "privacyPolicy": "Privacy Policy",
+    "cancellationPolicy": "Cancellation & Refunds"
   },
   "common": {
     "learnMore": "Learn More",
@@ -214,6 +216,34 @@
     "loading": "Loading...",
     "error": "Something went wrong. Please try again.",
     "required": "This field is required"
+  },
+  "cancellationPolicy": {
+    "title": "Cancellation & Refund Policy",
+    "intro": "This applies to rooms booked on this website or directly with {property}.",
+    "refundTitle": "What you get back",
+    "refundCaption": "Refund by how long before check-in you cancel",
+    "whenHeading": "When you cancel",
+    "refundHeading": "Your refund",
+    "fullWhen": "{fullDays} or more days before check-in",
+    "fullRefund": "Full refund",
+    "partialWhen": "{partialDays} to {partialUntil} days before check-in",
+    "partialRefund": "{percent}% of what you paid",
+    "noneWhen": "Less than {partialDays} days before check-in",
+    "noShowWhen": "You do not arrive",
+    "noRefund": "No refund",
+    "countingTitle": "How the days are counted",
+    "counting": "We count from the day you tell us to your check-in day. For check-in on the 20th, cancel by the {fullBy}th for a full refund, or by the {partialBy}th for {percent}% back.",
+    "howTitle": "How to cancel",
+    "howText": "Call us on <phone></phone> or write to <email></email>. Give us your booking number, which is on your confirmation.",
+    "changeTitle": "Changing your dates",
+    "changeText": "Talk to us before you cancel. We will tell you which dates are free and whether the price changes.",
+    "paidTitle": "How refunds are paid",
+    "paidText": "Refunds go back to the card, UPI account or bank account you paid from. After we issue one, it usually takes 5 to 7 working days to reach you, depending on your bank.",
+    "usTitle": "If we have to cancel",
+    "usText": "If we cannot give you the room you paid for, you get a full refund whatever the date.",
+    "agentsTitle": "Bookings made on a travel site",
+    "agentsText": "If you booked through a travel site or agent, their cancellation terms apply. Please cancel with them.",
+    "backHome": "Back to Home"
   },
   "meta": {
     "about": {
@@ -247,6 +277,10 @@
     "confirmation": {
       "title": "Booking Confirmation",
       "description": "Your booking reference and stay details at {property}, {city}."
+    },
+    "cancellationPolicy": {
+      "title": "Cancellation & Refund Policy",
+      "description": "When you can cancel a booking at {property}, {city}, how much you get back, and how refunds are paid."
     },
     "privacy": {
       "title": "Privacy Policy",

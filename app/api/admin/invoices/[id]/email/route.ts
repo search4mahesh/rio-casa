@@ -46,7 +46,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       </div>
       <div style="padding: 28px 24px;">
         <p>Dear ${escapeHtml(invoice.guest.firstName)} ${escapeHtml(invoice.guest.lastName)},</p>
-        <p>Thank you for staying with us. Please find your tax invoice details below.</p>
+        <p>Thank you for staying with us. Please find your invoice details below.</p>
         <table style="width: 100%; border-collapse: collapse; margin: 20px 0; font-size: 14px;">
           <tr><td style="padding: 8px 0; color: #777;">Invoice Number:</td><td style="text-align: right; font-weight: 600;">${invoice.invoiceNumber}</td></tr>
           <tr><td style="padding: 8px 0; color: #777;">Booking Number:</td><td style="text-align: right; font-weight: 600;">${invoice.booking.bookingNumber}</td></tr>
@@ -57,7 +57,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
           <a href="${printUrl}" style="display: inline-block; background: #4A6741; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: 500;">View Full Invoice</a>
         </p>
         <p style="font-size: 12px; color: #777; margin-top: 32px; border-top: 1px solid #eee; padding-top: 16px;">
-          ${escapeHtml(invoice.hotelName)} · ${escapeHtml(invoice.hotelAddress)} · GSTIN: ${escapeHtml(invoice.hotelGstin)}<br/>
+          ${escapeHtml(invoice.hotelName)} · ${escapeHtml(invoice.hotelAddress)}${invoice.hotelGstin ? ` · GSTIN: ${escapeHtml(invoice.hotelGstin)}` : ""}<br/>
           For any queries, reply to this email.
         </p>
       </div>

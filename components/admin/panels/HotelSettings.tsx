@@ -26,7 +26,7 @@ const ROLE_COLOR: Record<string, string> = {
   housekeeping: "bg-yellow-100 text-yellow-700",
 };
 
-type HotelDetails = { gstin: string; name: string; address: string; problem: string | null };
+type HotelDetails = { gstin: string; name: string; address: string; registered: boolean; problem: string | null };
 
 export default function HotelSettingsPanel({ hotel }: { hotel: HotelDetails }) {
   const [staff, setStaff] = useState<StaffMember[]>([]);
@@ -71,7 +71,7 @@ export default function HotelSettingsPanel({ hotel }: { hotel: HotelDetails }) {
     // is the one screen whose job is to display the GSTIN, and a fake number
     // here is how 35 tax invoices went out under `27XXXXX0000X1ZX` before
     // anyone noticed (B-62).
-    { label: "GSTIN", value: hotel.problem ? "Not configured" : hotel.gstin },
+    { label: "GSTIN", value: !hotel.registered ? "Not registered, no GST charged" : hotel.problem ? "Not configured" : hotel.gstin },
     { label: "WhatsApp", value: process.env.NEXT_PUBLIC_WHATSAPP_NUMBER ?? "—" },
   ];
 
@@ -90,10 +90,14 @@ export default function HotelSettingsPanel({ hotel }: { hotel: HotelDetails }) {
         </div>
         {hotel.problem && (
           <div className="mt-4 p-3 rounded-lg bg-amber-50 border border-amber-200">
-            <p className="text-sm text-amber-800 font-medium">No tax invoices are being generated.</p>
+            <p className="text-sm text-amber-800 font-medium">
+              {hotel.registered ? "No tax invoices are being generated." : "No GST is being charged."}
+            </p>
             <p className="text-xs text-amber-700 mt-1">
-              {hotel.problem}. A GST invoice cannot be issued under a number that is not the
-              property&apos;s, so check-out completes without one until this is set.
+              {hotel.problem}.{" "}
+              {hotel.registered
+                ? "A GST invoice cannot be issued under a number that is not the property's, so check-out completes without one until this is set."
+                : "Both have to be set before guests are charged GST."}
             </p>
           </div>
         )}

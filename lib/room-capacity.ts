@@ -127,7 +127,9 @@ export function allocate(
   // Cheapest bed first — by GST-inclusive marginal cost, not the bare bed
   // rate. The slabs are equal (every room is ₹1,000), but a bed in the ₹7,500
   // family room lifts it across the ₹7,500 GST slab and taxes the whole room
-  // at 18%, while the same bed in a ₹4,500 standard stays at 12% (B-88).
+  // at 18%, while the same bed in a ₹4,500 standard stays at 5% (B-88). With
+  // no GST to charge (lib/gst.ts) every bed costs the same and the tie-break
+  // decides.
   // Ties broken on room type so the order is total.
   const bedCost = (c: (typeof chosen)[number]) =>
     extraBedNightlyCost(c.cat.pricePerNight, c.cat.extraBedRate);

@@ -350,7 +350,7 @@ export default function BookingDetailPage() {
                 <span>Subtotal</span>
                 <span>{fmtCurrency(subtotal)}</span>
               </div>
-              {booking.cgstAmount != null && (
+              {(booking.cgstAmount ?? 0) > 0 && (
                 <>
                   <div className="flex justify-between text-gray-500 text-xs">
                     <span>CGST</span>

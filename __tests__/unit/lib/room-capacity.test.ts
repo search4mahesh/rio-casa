@@ -1,4 +1,5 @@
 import { describe, it, expect } from "vitest";
+import { PROPERTY } from "@/lib/property";
 import {
   roomSleeps,
   largestSingleRoom,
@@ -91,9 +92,11 @@ describe("allocate", () => {
   it("puts the one needed bed where it does not cross the GST slab (B-88)", () => {
     // family(4) + standard(2) = 6 base beds; a party of 7 needs one rollaway.
     // A bed in the ₹7,500 family room lifts it to ₹8,500 → 18% GST on the whole
-    // room; the same bed in the ₹4,500 standard stays at 12%. Bed must go to the
+    // room; the same bed in the ₹4,500 standard stays at 5%. Bed must go to the
     // standard, though "family" sorts first alphabetically and the bed rates tie.
+    PROPERTY.gstRegistered = true;
     const plan = allocate({ standard: 1, family: 1 }, CATS, 7);
+    PROPERTY.gstRegistered = false;
     expect(plan.totalExtraBeds).toBe(1);
     const byType = Object.fromEntries(plan.lines.map((l) => [l.roomType, l.extraBeds]));
     expect(byType.standard).toBe(1);

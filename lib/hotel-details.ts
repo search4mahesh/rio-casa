@@ -1,5 +1,9 @@
 // ─────────────────────────────────────────────────────────────
-// The GST-registered details this property bills under.
+// The details this property bills under.
+//
+// **While `PROPERTY.gstRegistered` is false there is no GSTIN to carry**, so
+// invoices are issued with none (`gstin: ""`) and show no tax. Everything
+// below about failing shut applies once the firm is registered (B-101).
 //
 // These were three `process.env.X || "<placeholder>"` expressions, and the
 // GSTIN placeholder — `27XXXXX0000X1ZX` — was snapshotted onto every `Invoice`
@@ -49,9 +53,18 @@ export function isGstin(value: string | undefined | null): value is string {
 }
 
 export interface HotelBillingDetails {
+  /** Empty while the property is not GST-registered. */
   gstin: string;
   name: string;
   address: string;
+}
+
+/** The name and address an invoice carries, registered or not. */
+function billingIdentity() {
+  return {
+    name: process.env.HOTEL_NAME?.trim() || PROPERTY.billingName,
+    address: process.env.HOTEL_ADDRESS?.trim() || PROPERTY.billingAddress,
+  };
 }
 
 /** Why the configured GSTIN cannot be billed under, or null if it can. */
@@ -70,12 +83,15 @@ export function gstinProblem(raw: string | undefined): string | null {
 /**
  * Billing details for an invoice about to be written.
  *
- * Throws in production when the GSTIN is unusable. Outside production it falls
+ * An unregistered property bills with no GSTIN, whatever the environment
+ * holds. Otherwise this throws in production when the GSTIN is unusable. Outside production it falls
  * back to the placeholder so a developer can generate invoices against seed
  * data — the same shape as the committed `JWT_SECRET` development fallback,
  * and unreachable in production for the same reason.
  */
 export function hotelBillingDetails(): HotelBillingDetails {
+  if (!PROPERTY.gstRegistered) return { gstin: "", ...billingIdentity() };
+
   const problem = gstinProblem(process.env.HOTEL_GSTIN);
 
   if (problem) {
@@ -90,8 +106,7 @@ export function hotelBillingDetails(): HotelBillingDetails {
 
   return {
     gstin: (problem ? PLACEHOLDER_GSTIN : process.env.HOTEL_GSTIN!.trim().toUpperCase()),
-    name: process.env.HOTEL_NAME?.trim() || PROPERTY.billingName,
-    address: process.env.HOTEL_ADDRESS?.trim() || PROPERTY.billingAddress,
+    ...billingIdentity(),
   };
 }
 
@@ -102,13 +117,31 @@ export function hotelBillingDetails(): HotelBillingDetails {
  * page, which is the one screen whose job is to show it. Returning the problem
  * lets the panel say so rather than displaying a plausible-looking fake and
  * leaving staff to discover it on a guest's invoice.
+ *
+ * Unregistered is not a problem, it is a state — except when a real GSTIN has
+ * been configured and the flag was forgotten, which would leave a registered
+ * firm charging no tax.
  */
-export function hotelDetailsForDisplay(): HotelBillingDetails & { problem: string | null } {
+export function hotelDetailsForDisplay(): HotelBillingDetails & {
+  registered: boolean;
+  problem: string | null;
+} {
+  if (!PROPERTY.gstRegistered) {
+    return {
+      gstin: "",
+      ...billingIdentity(),
+      registered: false,
+      problem: isGstin(process.env.HOTEL_GSTIN)
+        ? "HOTEL_GSTIN is set, but the site is still marked as not GST-registered (gstRegistered in lib/property.ts)"
+        : null,
+    };
+  }
+
   const problem = gstinProblem(process.env.HOTEL_GSTIN);
   return {
     gstin: problem ? "" : process.env.HOTEL_GSTIN!.trim().toUpperCase(),
-    name: process.env.HOTEL_NAME?.trim() || PROPERTY.billingName,
-    address: process.env.HOTEL_ADDRESS?.trim() || PROPERTY.billingAddress,
+    ...billingIdentity(),
+    registered: true,
     problem,
   };
 }
