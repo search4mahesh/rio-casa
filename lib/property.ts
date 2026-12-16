@@ -74,8 +74,6 @@ export interface PropertyIdentity {
   email: string;
   /** Transactional sender. The fallback for `EMAIL_FROM`. */
   bookingsEmail: string;
-  /** Shown on the confirmation screen when a guest pays by UPI transfer. */
-  upiId: string;
 
   /** Site-wide description: Open Graph, the root metadata, and search. */
   description: string;
@@ -113,7 +111,6 @@ export const PROPERTY: PropertyIdentity = {
   phone: "+91 98765 43210",
   email: "info@riocasa.in",
   bookingsEmail: "bookings@riocasa.in",
-  upiId: "riocasa@paytm",
 
   description:
     "Experience nature's serenity at Rio Casa, a boutique resort nestled in the hills of Mahabaleshwar. Book rooms direct and discover Mahabaleshwar's beauty.",

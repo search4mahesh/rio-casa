@@ -8,6 +8,10 @@
         "--isolated",
         "--viewport=1536x900"
       ]
+    },
+    "vercel": {
+      "type": "http",
+      "url": "https://mcp.vercel.com"
     }
   }
 }

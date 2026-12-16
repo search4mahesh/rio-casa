@@ -68,7 +68,6 @@ const TERMS: string[] = [
   PROPERTY.phone,
   PROPERTY.email,
   PROPERTY.bookingsEmail,
-  PROPERTY.upiId,
   PROPERTY.billingName,
 ];
 

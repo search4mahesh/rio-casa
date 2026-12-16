@@ -104,8 +104,6 @@
     "payment": "Payment",
     "payWithRazorpay": "Pay with Card / UPI / Net Banking",
     "payWithRazorpayHint": "Visa, Mastercard, RuPay, UPI, Net Banking",
-    "payWithUPI": "Pay from a UPI app",
-    "payWithUPIHint": "Opens GPay, PhonePe or Paytm on this phone, or shows our UPI ID to pay manually",
     "totalAmount": "Total Amount",
     "nights": "{count, plural, one {# night} other {# nights}}",
     "duration": "Duration",
@@ -145,14 +143,8 @@
     "policyChanges": "To change or cancel this booking, call us on {phone}.",
     "restored": "We kept the dates and rooms you chose earlier.",
     "restoredClear": "Start again",
-    "upiTitle": "Complete your payment",
-    "upiHold": "Your room is held for {minutes} minutes while you pay.",
-    "upiPayNow": "Pay ₹{amount} with a UPI app",
-    "upiOnThisPhone": "Opens GPay, PhonePe, Paytm or any other UPI app on this device.",
-    "upiManualHeading": "Or pay manually to",
-    "upiReference": "Put booking number {reference} in the payment note so we can match it.",
-    "upiAfterWhatsApp": "Once you have paid, send us the confirmation on WhatsApp and we will confirm your booking.",
-    "upiAfterPhone": "Once you have paid, call us on {phone} and we will confirm your booking."
+    "pendingTitle": "We have not received your payment",
+    "pendingText": "This booking is not confirmed until the payment goes through. If you have been charged, contact us with the booking number below — please do not pay again."
   },
   "dining": {
     "title": "Dining & Amenities",

@@ -1,12 +1,11 @@
 import Link from "next/link";
-import { CheckCircle, QrCode, SearchX, XCircle } from "lucide-react";
+import { CheckCircle, Clock, SearchX, XCircle } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 import { format } from "date-fns";
 import { prisma } from "@/lib/prisma";
 import { pageMetadata } from "@/lib/page-metadata";
 import { PROPERTY } from "@/lib/property";
 import { whatsappUrl } from "@/lib/whatsapp";
-import { BOOKING_HOLD_MINUTES } from "@/lib/booking-service";
 
 export const generateMetadata = () => pageMetadata("confirmation");
 
@@ -22,10 +21,9 @@ export default async function BookingConfirmationPage({
   searchParams,
 }: {
   params: { locale: string };
-  searchParams: { id?: string; method?: string };
+  searchParams: { id?: string };
 }) {
   const t = await getTranslations("booking");
-  const isUpi = searchParams.method === "upi";
 
   const booking = searchParams.id
     ? await prisma.booking.findUnique({
@@ -67,15 +65,6 @@ export default async function BookingConfirmationPage({
   const amount = Number(booking.totalAmount);
   const guests = booking.adults + booking.children;
 
-  // `am` is a plain decimal, never a locale-formatted string — "4,500" is not
-  // an amount any UPI app will parse. The note carries the booking number so
-  // an incoming transfer can be matched to a reservation without asking.
-  const upiUrl =
-    `upi://pay?pa=${encodeURIComponent(PROPERTY.upiId)}` +
-    `&pn=${encodeURIComponent(PROPERTY.billingName)}` +
-    `&am=${amount.toFixed(2)}&cu=INR` +
-    `&tn=${encodeURIComponent(booking.bookingNumber)}`;
-
   // A stale hold or a failed payment leaves the booking `cancelled` — the
   // room is already back on the calendar for someone else. Checking only
   // `paymentStatus` here (both "pending" and this booking's "failed" satisfy
@@ -108,54 +97,14 @@ export default async function BookingConfirmationPage({
   return (
     <div className="min-h-screen bg-earth-bg py-20">
       <div className="container-resort max-w-lg text-center">
-        {isUpi ? (
+        {booking.paymentStatus !== "paid" ? (
           <>
-            <QrCode size={56} className="text-primary mx-auto mb-4" />
-            <h1 className="section-heading mb-4">{t("upiTitle")}</h1>
-            {/* The real hold window, not an invented one. This line used to
-                promise confirmation "within 15 minutes" while
-                `expireStalePaymentHolds()` swept the booking at
-                BOOKING_HOLD_MINUTES — 60 by default — so the only number the
-                guest was given was the one number that was not true. */}
-            <p className="font-sans text-earth-text/70 mb-8">
-              {t("upiHold", { minutes: BOOKING_HOLD_MINUTES })}
-            </p>
-
-            <div className="bg-earth-white rounded-sm shadow-sm p-6 mb-8 text-left">
-              {/* A `upi:` deep link, not a QR code. This screen is reached on
-                  the phone the guest is holding, and a QR rendered on that
-                  same screen is the one thing that phone cannot scan — which
-                  is why the placeholder box that sat here for so long was
-                  never actually missed. The link hands the payee, the amount
-                  and the reference straight to GPay, PhonePe or Paytm, so
-                  there is nothing left to mistype. */}
-              <a href={upiUrl} className="btn-primary w-full text-center block">
-                {t("upiPayNow", { amount: amount.toLocaleString("en-IN") })}
-              </a>
-              <p className="font-sans text-xs text-earth-text/70 mt-2 text-center">
-                {t("upiOnThisPhone")}
-              </p>
-
-              {/* The same details in a form a desktop visitor can use, since
-                  the deep link does nothing on a machine with no UPI app. */}
-              <div className="border-t border-primary-200 mt-5 pt-4 font-sans text-sm space-y-1">
-                <p className="text-earth-text/70">{t("upiManualHeading")}</p>
-                <p className="font-mono text-earth-text break-all">{PROPERTY.upiId}</p>
-                <p className="font-serif text-lg text-primary">
-                  ₹{amount.toLocaleString("en-IN")}
-                </p>
-                <p className="text-earth-text/70 text-xs pt-1">
-                  {t("upiReference", { reference: booking.bookingNumber })}
-                </p>
-              </div>
-            </div>
-
-            <p className="font-sans text-sm text-earth-text/70 mb-8">
-              {/* WhatsApp is only offered when a number is configured — same
-                  rule as `ConfirmationActions` below (B-73). With none, the
-                  phone number is the way to reach the property. */}
-              {whatsappUrl("") ? t("upiAfterWhatsApp") : t("upiAfterPhone", { phone: PROPERTY.phone })}
-            </p>
+            {/* Checkout only sends a guest here once the payment has settled,
+                so an unpaid booking means an old or copied link. It must not
+                be told it is confirmed: the hold sweeper will release it. */}
+            <Clock size={56} className="text-accent mx-auto mb-4" />
+            <h1 className="section-heading mb-4">{t("pendingTitle")}</h1>
+            <p className="font-sans text-earth-text/70 mb-8">{t("pendingText")}</p>
           </>
         ) : (
           <>
@@ -191,11 +140,6 @@ export default async function BookingConfirmationPage({
             <span>{t("totalAmount")}</span>
             <span>₹{amount.toLocaleString("en-IN")}</span>
           </div>
-          {booking.paymentStatus !== "paid" && (
-            <p className="text-accent text-xs pt-1">
-              Payment is still pending — we will confirm as soon as it clears.
-            </p>
-          )}
         </div>
 
         <ConfirmationActions reference={booking.bookingNumber} />

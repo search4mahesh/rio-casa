@@ -16,11 +16,15 @@ Variables (Production). Each bug id (B-84 …) is in `BUGS.md`.
 
 ## 0. The domain — several items below depend on it
 
-- [ ] **Register `riocasa.in`** — *(B-92, High)*
-  It does not exist yet (DNS `NXDOMAIN`), but the site already publishes
-  `info@riocasa.in` and sends email from `@riocasa.in`. Buy it (Vercel → Domains
-  is simplest, since it attaches to the site directly), then:
-  - [ ] Point it at the Vercel project and set `NEXT_PUBLIC_SITE_URL` to it (§2).
+- [x] **Register `riocasa.in`** — done 2026-12-15 at GoDaddy (Vercel does not
+  sell `.in`). The site already publishes `info@riocasa.in` and sends email from
+  `@riocasa.in`, so until the rest is done *(B-92, High)* guest mail bounces:
+  - [x] Attach it to the Vercel project (`www` redirects to it) and set
+        `NEXT_PUBLIC_SITE_URL` (§2).
+  - [x] KYC done at GoDaddy; the registry lifted `client hold` 2026-12-15.
+  - [x] DNS records at GoDaddy (DNS stays there, not at Vercel): `A @ 216.198.79.1` and
+        `CNAME www 5f61355f128ce117.vercel-dns-017.com`. HTTPS certificate issued
+        by Vercel for both names, auto-renewing; site verified on `https://riocasa.in`.
   - [ ] Set up mailboxes — at least `info@` and `bookings@` (Google Workspace,
         Zoho Mail, or free forwarding to an existing inbox).
   - [ ] Verify the domain in **Resend** (add the DNS records it gives you) so
@@ -63,11 +67,8 @@ Variables (Production). Each bug id (B-84 …) is in `BUGS.md`.
 
 ## 2. Live but wrong — set to the real values
 
-- [ ] **Site URL** — *(B-85, High)*
-  `NEXT_PUBLIC_SITE_URL` is `http://localhost:3000`, so every shared link, SEO
-  canonical, Open Graph preview and sitemap entry points at a laptop. Set it to
-  the production origin (e.g. `https://riocasa.in`), then redeploy. Verify the
-  home page's `<link rel="canonical">` and the `/sitemap.xml` URLs afterward.
+- [x] **Site URL** — *(B-85, fixed 2026-12-15)* — `NEXT_PUBLIC_SITE_URL` is
+  `https://riocasa.in`; canonical, sitemap and robots.txt verified after the redeploy.
 
 - [ ] **WhatsApp number** — *(B-86, Medium)*
   `NEXT_PUBLIC_WHATSAPP_NUMBER` is the placeholder `919876543210`, which belongs

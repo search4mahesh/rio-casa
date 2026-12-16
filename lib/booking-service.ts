@@ -1663,9 +1663,7 @@ export async function releaseRoomsHolding(bookingIds: string[]): Promise<number>
 /**
  * How long an unpaid website booking keeps its room.
  *
- * Sixty minutes covers a slow card flow with room to spare, and is longer than
- * the fifteen minutes the UPI confirmation screen promises staff will take to
- * confirm a transfer manually.
+ * Sixty minutes covers a slow card or UPI flow with room to spare.
  */
 export const BOOKING_HOLD_MINUTES = Number(process.env.BOOKING_HOLD_MINUTES ?? 60);
 

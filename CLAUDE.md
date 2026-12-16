@@ -942,25 +942,19 @@ Two rules it must keep:
   The cancelling write is a compare-and-swap on `status`/`paymentStatus` so a
   payment landing mid-sweep cannot be undone.
 
-A UPI booking is left `pending` on purpose while staff confirm a transfer
-manually, and **will** be swept after the hold window. The confirmation screen
-therefore quotes `BOOKING_HOLD_MINUTES` itself rather than a number written
-into the copy: it used to promise confirmation "within 15 minutes" while the
-sweeper cancelled at 60, so the only figure the guest was given was the one
-that was not true.
+### Guests pay through Razorpay only
+Step 4 used to offer a second option that skipped Razorpay and told the guest to
+pay a UPI ID directly (`riocasa@paytm`, hardcoded in `lib/property.ts`). It was
+removed on 2026-12-16, before any guest used it: nobody had confirmed the ID
+belonged to the property, and nothing told the application a transfer had
+arrived, so a guest who paid that way was swept as unpaid after
+`BOOKING_HOLD_MINUTES`. UPI itself is not gone; Razorpay's checkout takes it.
 
-### The UPI screen is a `upi:` deep link, not a QR code
-`/booking/confirmation?method=upi` hands the payee, the amount and the booking
-number straight to GPay, PhonePe or Paytm, with the UPI ID and amount repeated
-underneath for a desktop visitor who has no UPI app to open. `am` is a plain
-decimal — `4,500` is not an amount any UPI app parses — and `tn` carries the
-booking number so an incoming transfer can be matched without asking.
+Do not bring it back as a hardcoded ID. It needs a UPI ID the owner has
+confirmed and a way to record the transfer before the sweeper runs.
 
-There was a placeholder grey box reading "UPI QR Code" here for a long time,
-with a comment saying to replace it. It was never missed because **this screen
-is reached on the phone the guest is holding, and that phone cannot scan a QR
-rendered on its own display.** If a printed or desk-side QR is ever wanted, it
-is a different surface, not this one.
+`/booking/confirmation` says "Booking Confirmed!" only for a booking that is
+`paid`. An unpaid one is told the payment has not been received.
 
 ## Pricing — `quoteStay` / `applyGst` (`lib/booking-service.ts`)
 **Every booking path prices through these two.** There were two implementations:

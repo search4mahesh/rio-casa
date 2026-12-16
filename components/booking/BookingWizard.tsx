@@ -7,7 +7,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { addDays, format, differenceInCalendarDays } from "date-fns";
-import { Calendar, Users, User, CreditCard, Smartphone, Check, BedDouble } from "lucide-react";
+import { Calendar, Users, User, CreditCard, Check, BedDouble } from "lucide-react";
 import Image from "next/image";
 import { Field } from "@/components/ui/Field";
 import { isDayString } from "@/lib/dates";
@@ -192,7 +192,6 @@ export default function BookingWizard({
   // claiming credit for a selection the guest has since changed.
   const [selectionIsSuggested, setSelectionIsSuggested] = useState(false);
   const [step, setStep] = useState<Step>("dates");
-  const [paymentMethod, setPaymentMethod] = useState<"razorpay" | "upi">("razorpay");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
@@ -554,59 +553,55 @@ export default function BookingWizard({
         throw new Error(data?.error || "Something went wrong. Please try again, or contact us to book.");
       }
 
-      if (paymentMethod === "razorpay") {
-        const options = {
-          key: process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID,
-          // Paise, and Razorpay wants an integer. `11800.5 * 100` is
-          // 1180050.0000000002 in floating point — the server already rounds
-          // before creating the order, so round here too rather than sending
-          // a fractional paisa that disagrees with it.
-          amount: Math.round(data.data.amount * 100),
-          currency: "INR",
-          name: PROPERTY.name,
-          description: `${data.data.roomName} — ${data.data.nights} nights`,
-          order_id: data.data.orderId,
-          handler: async (response: {
-            razorpay_order_id: string;
-            razorpay_payment_id: string;
-            razorpay_signature: string;
-          }) => {
-            const verifyRes = await fetch("/api/payment/verify", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({
-                bookingId: data.data.bookingId,
-                razorpayOrderId: response.razorpay_order_id,
-                razorpayPaymentId: response.razorpay_payment_id,
-                razorpaySignature: response.razorpay_signature,
-              }),
-            });
-            const verifyData = await verifyRes.json().catch(() => null);
-            if (verifyRes.ok && verifyData?.success) {
-              router.push(`${prefix}/booking/confirmation?id=${verifyData.data.bookingId}`);
-              return;
-            }
-            // The guest has already paid at this point — never leave them on a
-            // dead screen. Surface the booking number so support can trace it.
-            setLoading(false);
-            setError(
-              `Your payment went through, but we could not confirm the booking automatically. ` +
-                `Please contact us quoting reference ${data.data.bookingNumber} — do not pay again.`
-            );
-          },
-          prefill: {
-            name: formData.guestName,
-            email: formData.guestEmail,
-            contact: formData.guestPhone,
-          },
-          theme: { color: "#4A6741" },
-        };
+      const options = {
+        key: process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID,
+        // Paise, and Razorpay wants an integer. `11800.5 * 100` is
+        // 1180050.0000000002 in floating point — the server already rounds
+        // before creating the order, so round here too rather than sending
+        // a fractional paisa that disagrees with it.
+        amount: Math.round(data.data.amount * 100),
+        currency: "INR",
+        name: PROPERTY.name,
+        description: `${data.data.roomName} — ${data.data.nights} nights`,
+        order_id: data.data.orderId,
+        handler: async (response: {
+          razorpay_order_id: string;
+          razorpay_payment_id: string;
+          razorpay_signature: string;
+        }) => {
+          const verifyRes = await fetch("/api/payment/verify", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              bookingId: data.data.bookingId,
+              razorpayOrderId: response.razorpay_order_id,
+              razorpayPaymentId: response.razorpay_payment_id,
+              razorpaySignature: response.razorpay_signature,
+            }),
+          });
+          const verifyData = await verifyRes.json().catch(() => null);
+          if (verifyRes.ok && verifyData?.success) {
+            router.push(`${prefix}/booking/confirmation?id=${verifyData.data.bookingId}`);
+            return;
+          }
+          // The guest has already paid at this point — never leave them on a
+          // dead screen. Surface the booking number so support can trace it.
+          setLoading(false);
+          setError(
+            `Your payment went through, but we could not confirm the booking automatically. ` +
+              `Please contact us quoting reference ${data.data.bookingNumber} — do not pay again.`
+          );
+        },
+        prefill: {
+          name: formData.guestName,
+          email: formData.guestEmail,
+          contact: formData.guestPhone,
+        },
+        theme: { color: "#4A6741" },
+      };
 
-        const rzp = new (window as unknown as { Razorpay: new (opts: typeof options) => { open(): void } }).Razorpay(options);
-        rzp.open();
-      } else {
-        router.push(`${prefix}/booking/confirmation?id=${data.data.bookingId}&method=upi`);
-      }
+      const rzp = new (window as unknown as { Razorpay: new (opts: typeof options) => { open(): void } }).Razorpay(options);
+      rzp.open();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong");
     } finally {
@@ -1211,33 +1206,15 @@ export default function BookingWizard({
               )}
             </div>
 
-            {/* Payment method */}
-            <div className="space-y-3 mb-6">
-              <button
-                type="button"
-                onClick={() => setPaymentMethod("razorpay")}
-                className={`w-full text-left border rounded-sm p-4 flex items-center gap-3 transition-colors ${paymentMethod === "razorpay" ? "border-primary bg-primary-50" : "border-primary-200"}`}
-              >
-                <CreditCard size={18} className="text-primary shrink-0" />
-                <div>
-                  <p className="font-sans font-medium text-sm">{t("payWithRazorpay")}</p>
-                  <p className="font-sans text-xs text-earth-text/70">{t("payWithRazorpayHint")}</p>
-                </div>
-              </button>
-              <button
-                type="button"
-                onClick={() => setPaymentMethod("upi")}
-                className={`w-full text-left border rounded-sm p-4 flex items-center gap-3 transition-colors ${paymentMethod === "upi" ? "border-primary bg-primary-50" : "border-primary-200"}`}
-              >
-                <Smartphone size={18} className="text-primary shrink-0" />
-                <div>
-                  {/* No QR here, and none on the screen this leads to: it is a
-                      `upi:` deep link, because that screen is reached on the
-                      phone that would have to do the scanning (B-81). */}
-                  <p className="font-sans font-medium text-sm">{t("payWithUPI")}</p>
-                  <p className="font-sans text-xs text-earth-text/70">{t("payWithUPIHint")}</p>
-                </div>
-              </button>
+            {/* One way to pay, so this states it rather than offering a choice.
+                A second option used to send guests to pay a UPI ID directly;
+                see "Guests pay through Razorpay only" in CLAUDE.md. */}
+            <div className="border border-primary bg-primary-50 rounded-sm p-4 mb-6 flex items-center gap-3">
+              <CreditCard size={18} className="text-primary shrink-0" />
+              <div>
+                <p className="font-sans font-medium text-sm">{t("payWithRazorpay")}</p>
+                <p className="font-sans text-xs text-earth-text/70">{t("payWithRazorpayHint")}</p>
+              </div>
             </div>
 
             {/* What the guest is agreeing to, beside the button that agrees to
